@@ -3385,7 +3385,7 @@ raw replay remains unavailable after permanent deletion.
 
 **Date:** 2026-12-05
 
-**Decision:** Evaluate the pinned T-021 model directly on the verified 2025
+**Decision:** Evaluate the pinned T-023 model directly on the verified 2025
 source-season joined dataset, with labels kept outside inference. Freeze the
 protocol in `xc-backtest-policy-v1.json`. Reuse weighted development constant
 rates as comparator and diagnostic cutoffs, with a separate 50% reference.

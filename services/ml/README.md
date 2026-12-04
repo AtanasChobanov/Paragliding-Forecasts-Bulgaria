@@ -5,6 +5,98 @@ service. It keeps source collection, offline replay, review, validation, and
 persistence boundaries explicit. Commands below operate only on local artifacts
 unless they explicitly require `--allow-live-network`.
 
+## T-026 independent 2025 XC backtest
+
+DEC-079 fixes an offline evaluation of the existing frozen XC model. The input
+is the verified **joined backtest dataset**, not `forecast-publish`, retained
+weather runs or a new training build. No downloads, SQLite reads/writes,
+training, calibration or threshold selection occur. Flight labels are kept in
+sidecars and joined to predictions only for evaluation. The 2025 *source season*
+runs from October 2024 through September 2025; it is not calendar year 2025.
+
+From the repository root, the owner runs:
+
+```sh
+uv run --project services/ml --locked xc-probability backtest --dataset-id ff9331b62c23495519c6406948176c90389180f220740bef6cb728fbae9505cf --model-id 5c469fdfebd87261f2070af6d0479cfbe8177d29982fc858cea27af1687e3cbc
+```
+
+Run the **same command a second time**. It must return the same `backtest_id`
+and `reused: true`, preserving the original creation metadata. Then substitute
+that returned ID below:
+
+```sh
+uv run --project services/ml --locked xc-probability verify-backtest --backtest-id <backtest-id>
+```
+
+`<backtest-id>` is a placeholder, not a literal argument. Both commands accept
+`--project-root`; neither accepts database/network/tuning flags or alternate
+production dataset/model pairs. Stdout is one JSON result. Failure returns 1
+with an explanation on stderr; invalid CLI syntax returns 2. Verification must
+return `verified: true`.
+
+Outputs are immutable, content-addressed bundles in
+`data/processed/xc-probability/backtest/<backtest-id>/`. Open `report.md` for the
+Bulgarian report. The bundle contains `policy.json`, the separate packaged
+`evaluation_policy.json`, exact `dataset_manifest.json`, `backtest.json`,
+label-free `inputs.jsonl`, existing-format `predictions.jsonl`, separate
+`evaluation_rows.jsonl`, `metrics.json`, `report.md` and `manifest.json`.
+Inputs, predictions and evaluation rows share sorted unique run/site ordering;
+excluded expected cells remain explicit in metadata/coverage. Payload identity
+includes numerical versions and excludes this execution's timing metadata.
+Generated output and private flight references stay local and ignored.
+
+Expected owner-run input coverage is 726 rows, 242 per D+1/D+2/D+3, 242 distinct
+site-days on 131 target dates, zero exclusions and no missing predictions.
+Known 100+/200+/300+ support is respectively 100/23/5 positive site-days,
+with the five 300+ events on only four dates. The audited calendar has 2,555
+site-days, including 2,313 unknown for each threshold. No-flight days are not
+negative examples. No actual performance scores are claimed until owner-run
+execution and report review.
+
+The comparator is the weighted development frequency from unique site-days:
+P100 = 212/736, P200 = 42/736 and P300 = (42/736)*(3/42). Development conversion
+support is 3/42. Classification uses `p >= cutoff` at each development frequency
+and, separately, 50%, for both model and comparator on identical scored rows.
+At the historical cutoff the constant is always classified positive by equality.
+P300 cannot reach 50%; that reference has no positive model predictions.
+
+Brier is the primary probability score; log loss clips only the logarithm at
+1e-15, with ROC-AUC/AP and confusion/precision/recall/F1/accuracy diagnostics.
+Report nine threshold/horizon cells and three pooled cells (row weight 1/3,
+without reallocating missing horizon weights). Primary mean is the equal mean
+of the six 100+/200+ horizon Brier cells; it is null if any component is absent.
+Coverage distinguishes exclusions, missing predictions and scored examples;
+site/day/date counts prevent repeated horizons being mistaken for more events.
+Site tables give support/coverage, without site-specific performance claims.
+Undefined values are null with explicit reasons.
+
+Calibration is diagnostic only. The fixed edges are
+`[0,.05,.1,.2,.4,.6,.8,1]` for 100+/200+ and
+`[0,.001,.0025,.005,.01,.02,.04,.08,1]` for 300+. Bins are left-closed,
+right-open, with 1 included in the final bin. Empty bins remain explicit.
+
+Individual approximate 95% intervals apply to `Brier(model)-Brier(constant)`;
+negative delta favors the model. The protocol uses 2,000 shared paired
+whole-target-date bootstrap samples, PCG64 seed 20261204, over *all expected*
+dates. Repeated dates repeat all their sites/horizons. Intervals use linear
+2.5/97.5 percentiles and require at least two scored dates (in every primary
+component) and 1,900 valid replicates. Empty replicates are invalid; zero-positive
+300+ replicates with scored rows remain valid and are counted. There is no
+simultaneous 95% guarantee across cells, and adjacent-date dependence is not
+modeled. The report lists up to five FP and five FN per threshold/horizon/cutoff,
+with deterministic ranking and saved input/label references; JSONL retains all.
+
+Replay re-verifies the original joined/cohort/acquisition/label-audit artifacts
+and frozen model/study, then recomputes projection, inference, labels, comparator,
+metrics, intervals and report bytes. Retain those processed source artifacts and
+the locked numerical environment. It does **not** need SQLite, raw GRIB or
+weather interim files. Existing model training/prediction formats and confidence
+remain unchanged: baseline, uncalibrated, low confidence. These results concern
+recorded XC outcomes in the activity-conditioned cohort, not flight safety.
+
+See [T-026 verification](../../docs/T-026-backtest-verification.md) for the
+implementation checks and pending owner-run acceptance.
+
 ## T-023 XC probability baseline
 
 The `predictions/xc_probability` module implements study preparation,

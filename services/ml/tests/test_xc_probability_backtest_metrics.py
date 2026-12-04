@@ -49,6 +49,12 @@ def test_hand_calculated_scores_classification_equal_cutoff_and_empty_bins():
     assert d["precision"] == 2 / 3 and d["recall"] == 1 and d["f1"] == 0.8
     assert d["accuracy"] == 0.75
     assert cell["delta_brier"] == -0.125
+    assert cell["constant"]["diagnostics"]["historical"]["confusion_counts"] == {
+        "tp": 2,
+        "fp": 2,
+        "tn": 0,
+        "fn": 0,
+    }
     assert sum(b["row_count"] for b in scores["calibration"]) == 4
     empty = scores["calibration"][1]
     assert empty["row_count"] == 0 and empty["mean_probability"] is None
@@ -161,3 +167,49 @@ def test_sparse_scored_dates_can_make_too_many_empty_bootstrap_replicates():
         bm.interval(values, scored_dates=1, protocol=protocol)["undefined_reason"]
         == "insufficient_target_dates"
     )
+
+
+def test_missing_only_300_does_not_remove_other_threshold_scores_or_primary():
+    protocol, _ = load_evaluation_policy()
+    dates = ("2025-01-01", "2025-01-02")
+    rows = tuple(
+        case(day=d, horizon=h, y=i).model_copy(
+            update={
+                "probabilities": (0.25, 0.1, None),
+                "missing_reasons": (None, None, "insufficient_300_support"),
+            }
+        )
+        for i, d in enumerate(dates)
+        for h in (1, 2, 3)
+    )
+    result = bm.evaluate(rows, {"p100": 0.25, "p200": 0.1, "p300": None}, dates, protocol)
+    assert result["primary"]["model"] is not None
+    rare = result["cells"]["300/pooled"]
+    assert rare["model"] is rare["constant"] is None
+    assert rare["scores_undefined_reason"] == "no_scored_examples"
+    assert rare["coverage"]["prediction_missing"]["row_count"] == 6
+    assert rare["coverage"]["scored"]["row_count"] == 0
+
+
+def test_reference_50_has_no_positive_300_predictions_at_frozen_conversion_bound():
+    labels = np.asarray([0, 1, 1])
+    values = np.asarray([0, 0.01, 3 / 42])
+    scores = bm.diagnostics(labels, values, np.ones(3), 0.5)
+    assert scores["confusion_counts"] == {"tp": 0, "fp": 0, "tn": 1, "fn": 2}
+    assert scores["precision_undefined_reason"] == "no_predicted_positives"
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (-0.1, "lower_model_brier"),
+        (0.1, "higher_model_brier"),
+        (0, "same_measured_brier"),
+    ],
+)
+def test_interval_interpretation_follows_predeclared_direction(value, expected):
+    protocol, _ = load_evaluation_policy()
+    ci = bm.interval(np.full(2000, value), scored_dates=2, protocol=protocol)
+    assert ci["interpretation"] == expected
+    ci = bm.interval(np.linspace(-0.2, 0.2, 2000), scored_dates=2, protocol=protocol)
+    assert ci["interpretation"] == "inconclusive_direction"

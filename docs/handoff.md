@@ -2,6 +2,41 @@
 
 ## Where to resume
 
+**T-026 implementation — 2026-12-05:** The owner accepted the implementation
+plan and requested execution, reserving all real backtest/reuse/replay commands
+for their own terminal. Current branch: `test/T-026-backtest-model`, on preparatory
+commit `94e146d`. New implementation commits are `b1924d7` (protocol/contracts),
+`961aa50` (joined projection/label pairing), `7cf0bff` (scores/date bootstrap) and
+`df447b2` (immutable publication/report/CLI). T-026 is **In Progress**, not Review
+or Done: no real season evaluation has been run by the agent.
+
+Use the new [ML backtest workflow](../services/ml/README.md#t-026-independent-2025-xc-backtest)
+and [verification note](T-026-backtest-verification.md). Next owner action:
+run `xc-probability backtest` with the frozen IDs, repeat it for identical ID and
+`reused: true`, then `verify-backtest --backtest-id <returned-id>`. Review the
+local Bulgarian report and aggregate coverage/metrics before acceptance. Keep
+generated bundles and private flight references ignored. No downloads, SQLite,
+GRIB or weather interim artifacts are needed by this artifact-only path.
+Do not execute the real commands on the owner's behalf. The cancelled cleanup
+removal request was not applied; prior cleanup/backfill work is preserved.
+
+Implementation: separate `evaluation_policy.json`; no holdout fit/calibration;
+development constants plus 50% classification; 9 horizon and 3 pooled cells;
+6-cell primary Brier mean; fixed calibration bins; shared 2,000 paired whole-date
+bootstrap draws; explicit missing/excluded coverage; deterministic FP/FN examples;
+full source/model-based replay. DEC-079 records the accepted protocol. Existing
+study/model/prediction formats and confidence remain unchanged.
+
+Validation: the unfiltered ML suite had 782 passing tests and one existing
+forecast-prune symlink test blocked by Windows `WinError 1314`. After adding the
+final metric edge cases, the final suite had **787 passed, 1 explicitly deselected**
+(the same environment-blocked test). No test was weakened. Ruff lint/format
+(257 files), repository structure and whitespace checks passed. Resolve the
+symlink-privilege blocker before claiming all mandatory validation passed.
+See the verification note for exact commands, environment and acceptance steps.
+
+The older checkpoints below are historical context.
+
 **Owner acceptance — 2026-11-26:** T-025 is complete. The owner committed the
 final presentation corrections in `8c39cb0` and authorized the implementation-plan
 deletion and completion documentation commit. The requested PR description is a
