@@ -3378,6 +3378,30 @@ Downstream prediction and dataset verification keep their input-validation
 boundaries. Missing or mismatched database evidence fails explicitly. Full
 raw replay remains unavailable after permanent deletion.
 
+### DEC-079 - Frozen artifact-only 2025 XC backtest
+
+**Status:** Accepted by the owner through the T-026 implementation plan and
+2026-12-05 instruction to implement it.
+
+**Date:** 2026-12-05
+
+**Decision:** Evaluate the pinned T-021 model directly on the verified 2025
+source-season joined dataset, with labels kept outside inference. Freeze the
+protocol in `xc-backtest-policy-v1.json`. Reuse weighted development constant
+rates as comparator and diagnostic cutoffs, with a separate 50% reference.
+Score Brier, log loss, ranking, confusion and calibration diagnostics by
+threshold/horizon and pooled horizon, with equal six-cell 100/200 Brier primary
+mean. Use 2,000 shared paired target-date bootstrap draws (PCG64 seed 20261204)
+for individual approximate 95% Brier-difference intervals. Retain exclusions,
+missing predictions and rare-event support explicitly.
+
+**Consequences:** No fitting, calibration, threshold selection or UI confidence
+promotion uses the holdout. Publication and replay require the original joined
+artifacts and frozen model/study, without SQLite, GRIB, interim or network access.
+The report estimates recorded XC outcomes in the activity-conditioned cohort,
+not all calendar days or flight safety. Real backtest/reuse/replay commands are
+owner-run; synthetic checks alone do not complete T-026.
+
 ## Open decisions
 
 | Question                                                                                                                  | Options / constraints                                                                                                                                                                                                                                              | Resolve by                                                               |

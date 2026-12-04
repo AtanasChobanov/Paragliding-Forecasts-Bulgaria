@@ -1,0 +1,29 @@
+{
+  "schema_version": "xc-probability-backtest-policy/1",
+  "dataset_id": "ff9331b62c23495519c6406948176c90389180f220740bef6cb728fbae9505cf",
+  "model_id": "5c469fdfebd87261f2070af6d0479cfbe8177d29982fc858cea27af1687e3cbc",
+  "study_id": "0eda3e7d8e582d97e52a76eaf110b92b8209855785dd3a1664334963a1ceab2b",
+  "development_dataset_id": "5e88d13ff67e201ce8b0f23ed2d517d5af188e6185cd1496cab8798316bf7394",
+  "cohort_plan_id": "e75ee4091e9eaaec446a457e8ef09cbb5f02235ff37c38062a3129df64191c14",
+  "source_audit_id": "f30cf3707dc91a310a26938a6c3eb7ca9acacd933d7cfe5f4db6505e5f1ed714",
+  "source_season": 2025,
+  "horizons": [1, 2, 3],
+  "thresholds": [100, 200, 300],
+  "cutoff_rule": "development_constant_and_0.5; p>=cutoff",
+  "pooled_row_weight": "1/3; no missing-weight redistribution",
+  "primary_rule": "equal mean of six 100/200 horizon Brier cells",
+  "log_clip": 1e-15,
+  "bootstrap_replicates": 2000,
+  "bootstrap_seed": 20261204,
+  "bootstrap_generator": "PCG64",
+  "bootstrap_unit": "all expected target dates, shared paired draws",
+  "bootstrap_min_valid": 1900,
+  "bootstrap_quantiles": [0.025, 0.975],
+  "bootstrap_quantile_method": "linear",
+  "calibration_edges": {
+    "100": [0, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1],
+    "200": [0, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1],
+    "300": [0, 0.001, 0.0025, 0.005, 0.01, 0.02, 0.04, 0.08, 1]
+  },
+  "report_rule": "top 5 FP descending p, FN ascending p; date/site/horizon/run ties"
+}
