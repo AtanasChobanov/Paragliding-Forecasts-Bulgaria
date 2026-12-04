@@ -43,18 +43,18 @@ def test_protocol_rejects_unsupported_rules(key, value):
 
 
 def test_case_requires_nested_labels_and_explicit_missing_reasons():
-    data = dict(
-        site_id=1,
-        site_slug="fixture",
-        target_local_date="2025-01-01",
-        horizon_days=1,
-        label_row_sha256="a" * 64,
-        label_evidence={"fixture": True},
-        labels=(1, 0, 0),
-        probabilities=(None, None, None),
-        missing_reasons=("missing",) * 3,
-        forecast_identity={"fixture": True},
-    )
+    data = {
+        "site_id": 1,
+        "site_slug": "fixture",
+        "target_local_date": "2025-01-01",
+        "horizon_days": 1,
+        "label_row_sha256": "a" * 64,
+        "label_evidence": {"fixture": True},
+        "labels": (1, 0, 0),
+        "probabilities": (None, None, None),
+        "missing_reasons": ("missing",) * 3,
+        "forecast_identity": {"fixture": True},
+    }
     assert EvaluationCase(**data).source_season == 2025
     with pytest.raises(ValueError):
         EvaluationCase(**{**data, "labels": (0, 1, 0)})

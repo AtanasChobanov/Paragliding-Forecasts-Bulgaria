@@ -98,7 +98,7 @@ def test_coverage_accounts_for_every_cell_and_keeps_fixed_pooled_weights():
     assert cell["row_weight"] == 1 / 3
     assert cell["model"]["diagnostics"]["historical"]["weighted_confusion_counts"]["tp"] == 2 / 3
     assert result["cells"]["100/D+3"]["model"] is None
-    assert result["cells"]["100/D+3"]["scores_undefined_reason"] == "no_scored_predictions"
+    assert result["cells"]["100/D+3"]["scores_undefined_reason"] == "no_scored_examples"
     assert result["sites"]["1"]["thresholds"]["100"]["scored"]["site_day_count"] == 1
 
 

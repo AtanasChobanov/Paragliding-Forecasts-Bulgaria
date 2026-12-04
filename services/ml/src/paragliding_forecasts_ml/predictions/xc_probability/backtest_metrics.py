@@ -102,6 +102,17 @@ def interval(
     return {
         "lower": float(bounds[0]) if reason is None else None,
         "upper": float(bounds[1]) if reason is None else None,
+        "interpretation": None
+        if reason
+        else (
+            "same_measured_brier"
+            if bounds[0] == bounds[1] == 0
+            else (
+                "lower_model_brier"
+                if bounds[1] < 0
+                else ("higher_model_brier" if bounds[0] > 0 else "inconclusive_direction")
+            )
+        ),
         "undefined_reason": reason,
         "valid_replicates": int(valid.sum()),
         "invalid_replicates": int((~valid).sum()),
@@ -137,7 +148,7 @@ def bootstrap_cell(rows, index, constant, weight, dates, multiplicities):
     values = np.full(len(multiplicities), np.nan)
     valid = sampled[:, 0] > 0
     values[valid] = sampled[valid, 1] / sampled[valid, 0] - sampled[valid, 2] / sampled[valid, 0]
-    return values, int(np.sum(sampled[:, 3] == 0))
+    return values, int(np.sum(valid & (sampled[:, 3] == 0)))
 
 
 def evaluate(
@@ -188,7 +199,7 @@ def evaluate(
                 "model": None,
                 "constant": None,
                 "delta_brier": None,
-                "scores_undefined_reason": "no_scored_predictions" if not scored else None,
+                "scores_undefined_reason": "no_scored_examples" if not scored else None,
             }
             if scored:
                 labels = np.asarray([r.labels[index] for r in scored], dtype=np.int64)
