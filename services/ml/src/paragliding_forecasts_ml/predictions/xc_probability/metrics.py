@@ -52,6 +52,28 @@ class MetricSummary(AtmosphericContract):
     missing_reason: Literal["insufficient_300_support"] | None
 
 
+def probability_scores(labels: np.ndarray, values: np.ndarray, weights: np.ndarray) -> dict:
+    """Shared numerical kernel; clipping applies only to logarithms."""
+    clipped = np.clip(values, 1e-15, 1 - 1e-15)
+    classes = set(labels.tolist())
+    return {
+        "brier": float(np.average((values - labels) ** 2, weights=weights)),
+        "log_loss": float(
+            -np.average(
+                labels * np.log(clipped) + (1 - labels) * np.log1p(-clipped), weights=weights
+            )
+        ),
+        "roc_auc": float(roc_auc_score(labels, values, sample_weight=weights))
+        if len(classes) == 2
+        else None,
+        "roc_auc_undefined_reason": None if len(classes) == 2 else "single_outcome_class",
+        "average_precision": float(average_precision_score(labels, values, sample_weight=weights))
+        if 1 in classes
+        else None,
+        "average_precision_undefined_reason": None if 1 in classes else "no_positive_outcomes",
+    }
+
+
 def evaluate_metric(
     rows: tuple[StudyRow, ...],
     probabilities: list[float | None],
@@ -86,7 +108,6 @@ def evaluate_metric(
     values = np.asarray(probabilities, dtype=np.float64)
     if not np.isfinite(values).all() or np.any((values < 0) | (values > 1)):
         raise ValueError("XC metric probabilities must be finite in 0..1.")
-    clipped = np.clip(values, 1e-15, 1 - 1e-15)
     predicted = values >= 0.5
     masks = {
         "tp": predicted & (labels == 1),
@@ -96,7 +117,6 @@ def evaluate_metric(
     }
     confusion = {key: int(mask.sum()) for key, mask in masks.items()}
     weighted = {key: math.fsum(weights[mask]) for key, mask in masks.items()}
-    classes = set(labels.tolist())
     bins = np.searchsorted(np.asarray((0.2, 0.4, 0.6, 0.8)), values, side="right")
     calibration = []
     edges = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
@@ -124,20 +144,7 @@ def evaluate_metric(
         **counts,
         missing_reason=None,
         scores=MetricScores(
-            brier=float(np.average((values - labels) ** 2, weights=weights)),
-            log_loss=float(
-                -np.average(
-                    labels * np.log(clipped) + (1 - labels) * np.log1p(-clipped), weights=weights
-                )
-            ),
-            roc_auc=float(roc_auc_score(labels, values, sample_weight=weights))
-            if len(classes) == 2
-            else None,
-            roc_auc_undefined_reason=None if len(classes) == 2 else "single_outcome_class",
-            average_precision=float(average_precision_score(labels, values, sample_weight=weights))
-            if 1 in classes
-            else None,
-            average_precision_undefined_reason=None if 1 in classes else "no_positive_outcomes",
+            **probability_scores(labels, values, weights),
             confusion_counts=confusion,
             weighted_confusion_counts=weighted,
             precision=weighted["tp"] / precision_denominator if precision_denominator else None,
