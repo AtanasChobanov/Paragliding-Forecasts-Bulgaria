@@ -81,6 +81,133 @@ next requested ticket on top of the branch that supplies its dependencies.
   channel, and deduplication belong to T-027 through T-031. Forecast guidance
   is informational and carries source and confidence limitations.
 
+## T-026 planning and verified backtest dataset — 2026-12-04
+
+The owner created joined dataset
+`ff9331b62c23495519c6406948176c90389180f220740bef6cb728fbae9505cf`.
+Read-only `weather-join --verify-dataset-id` passed on 2026-12-04, confirming
+`split: backtest`, 726 examples, 242 per D+1/D+2/D+3, 242 selected site-days
+and zero exclusions. Its acquisition is
+`f8a6ee5bfcc8502161d04ace58326969c67835751e65493f5a94ab2c334a378a`.
+The season's 393 GFS jobs were previously checked as persisted with matching
+successful SQLite rows. Preparation is complete at the joined-dataset boundary.
+
+The owner invoked the plan skill to resolve the evaluation business rules
+before implementation. The canonical draft is the
+[T-026 planning brief](https://chatgpt.com/space/page_27df11e781688191bcc2b1d57464764b).
+It is a draft awaiting whole-plan acceptance. The owner selected direct joined
+dataset inference, development-frequency diagnostic cutoffs plus a
+separate 50% comparison for false positives/negatives, and 95% target-date
+bootstrap intervals for the Brier difference against the historical constant.
+The full draft specifies scoring, calibration bins, missingness, paired date
+bootstrap parameters, immutable outputs/replay, CLI contracts, tests and a
+six-commit implementation sequence plus two preparatory commits if needed.
+Read it with this chat before implementing. The remaining numerical and
+technical defaults are proposed as part of the whole-plan review.
+Read-only requirements research and a separate review found the full draft
+implementable after clarifying synthetic CLI fixtures, evaluation-row identity,
+primary-interval support and per-cell CI interpretation. No implementation
+work or performance evaluation was run. Repository and whitespace checks passed.
+No backtest evaluation, model changes, product code edits or commits ran in
+this planning session. Existing uncommitted preparation/cleanup changes are
+preserved. Ticket statuses remain unchanged.
+
+## Batch resume after manual GRIB cleanup — 2026-11-27
+
+The owner permanently deleted completed backtest GRIB payloads with the supplied
+cleanup script and requested a completion check that permits batch continuation.
+DEC-078 replaces the full raw/archival audit when skipping completed jobs with
+a verified `persisted` ledger state and matching `succeeded` SQLite run,
+target date and GFS cycle. Both sequential and parallel runners share the
+SQLite identity helper. Unfinished jobs retain the existing download/resume
+path. Full raw audits and replay still need the original payloads.
+
+Read-only application of the new check to batch
+`804364c732697c4777da671179c1aee70b9a25b5299381c2832cf883d35a5aad`
+passed all 251 persisted jobs; 94 remain pending in that batch. The finalized
+2025 acquisition is
+`f8a6ee5bfcc8502161d04ace58326969c67835751e65493f5a94ab2c334a378a`,
+with 393 ready jobs on 131 dates through 2025-09-28. Another 48 jobs belong
+to the next batch after this one completes. These are current snapshots.
+
+Verification passed all 82 dataset tests, including both runner modes skipping
+persisted jobs, no raw dependency for the completion check, and explicit
+rejection of absent/failed SQLite runs and mismatched dates/cycles. Ruff
+lint/format, repo structure and whitespace checks passed. This follow-up did
+not rerun the full ML suite; the earlier full-suite result is recorded below.
+No live acquisition, ingestion, deletion or product-database write ran. The
+owner runs `batch-run` with the same batch ID to continue. This checkpoint
+supersedes earlier notes that manual cleanup blocks completed-job skipping.
+
+## Historical batch concurrent downloads — 2026-11-27
+
+Added owner-requested `--max-workers` to `weather-backfill batch-run`,
+default one. Multiple threads download distinct runs while
+offline decoding, feature building and SQLite persistence run serially in the
+coordinator. Use `--max-jobs 15 --max-workers 2` to finish up to 15 new jobs
+with two download slots. Existing acquisition/batch identities remain usable.
+DEC-077 and the ML README document the implementation and resume behavior.
+
+The batch lock spans all downloads and processing. Downloads also acquire the
+existing per-run OS lock. Disk admission reserves full planned raw bytes and
+2 GiB scratch for each active or waiting job above the batch's free-space
+floor. A fully downloaded run needs scratch only. Reservations are deliberately
+conservative and may reduce concurrency. Errors and Ctrl+C stop admission and
+wait for active downloads before releasing the batch lock. Raw completed in
+that interval remains available for resume. One terminal owns a batch.
+
+No live download, ingestion, forecast, cleanup script or local product-database
+write was performed. Actual speedup and NOAA throttling remain unmeasured.
+Ticket statuses are unchanged while T-026 preparation continues.
+
+Verification on the final implementation passed 77 focused dataset/backfill
+and console-entry tests, then 744 ML tests with one unrelated symlink test
+deselected. The initial full run had 741 passes and two failures: the Windows
+user lacks symlink creation privilege (`WinError 1314`), and a console-entry
+test needed the uv-managed PATH. The console test passed under uv on retry.
+The symlink test remains unverified on this machine. All 11 new concurrency
+tests passed, covering overlap, serial processing, reservations, max-job
+limits, reuse, failure/interruption draining and batch-lock exclusion.
+Ruff lint/format checks, repository structure, the batch CLI help screens
+and `git diff --check` passed. Tests used disposable data, with sandbox
+escalation needed for existing hardlink-based artifact publication.
+
+Owner follow-up removed the redundant batch resume CLI alias after a
+repository-wide caller search found only its registration/validation, one
+argument test and documentation. `batch-run` remains the entry point for both
+initial and resumed work. The argument test retains worker-count validation
+on `batch-run`.
+Post-removal verification passed all 76 dataset tests, Ruff lint/format checks,
+repository structure, top-level and batch help output and whitespace checks.
+The owner also requested removal of the obsolete-name assertion from the test.
+After that cleanup, all 11 parallel-backfill tests and targeted Ruff checks
+passed, with no obsolete command references remaining in the repository search.
+Documentation now consistently uses `batch-run`. No live job ran.
+
+## Owner-run GRIB cleanup helper — 2026-11-27
+
+On `test/T-026-backtest-model`, added `scripts/remove-weather-gribs.ps1` at
+the owner's request. It targets `.grib` and `.grib2` directly in UUID-named
+`data/raw/weather/<run-key>/payloads/` folders, preserving indexes, JSON,
+checkpoints and all derived data. It skips links and junctions. The owner
+explicitly requested permanent deletion without archival or hashing and will
+run the script personally. DEC-076 records that exception to DEC-066.
+The ML README documents PowerShell/Git Bash commands and `-WhatIf`.
+
+A read-only recursive inventory found 200,575 `.grib2` files (370.46 GiB),
+all directly in run payload folders, zero GRIB files elsewhere under
+`raw/weather` and no reparse points. This is a snapshot before owner execution.
+The script narrows traversal to those payload folders and uses native .NET
+file deletion. It includes unfinished runs, so stop raw writers and complete
+needed processing first. It creates no retention receipts. Historical batch
+resume and raw audits may fail after manual deletion.
+
+Verification passed for static parsing with PowerShell 7 and Windows
+PowerShell 5.1, `npm.cmd run repo:check` and `git diff --check`. At the owner's
+explicit instruction, the cleanup script was never executed, including in
+preview mode or on fixtures. Runtime deletion remains unverified. No weather
+collection, forecast or backtest command ran. Ticket statuses remain unchanged.
+
 ## T-025 completion checkpoint — 2026-11-26
 
 The owner accepted the final detail page and requested a PR description for

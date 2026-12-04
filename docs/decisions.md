@@ -89,6 +89,9 @@ consequences. Temporary progress and Git state belong in
 | DEC-073     | Read published details and exact weather evidence in one viewport | Accepted | 2026-11-18 |
 | DEC-074     | Use Recharts for the hourly cloudbase plot | Accepted | 2026-11-25 |
 | DEC-075     | Replace detail pagination with bounded scrolling | Accepted | 2026-11-25 |
+| DEC-076     | Allow owner-managed permanent GRIB cleanup | Accepted | 2026-11-27 |
+| DEC-077     | Overlap historical batch downloads with serial processing | Accepted | 2026-11-27 |
+| DEC-078     | Resume batches after completed-run GRIB cleanup | Accepted | 2026-11-27 |
 
 ## Individual decisions
 
@@ -3304,6 +3307,76 @@ popovers, including the hourly chart tooltip, show continuous structured content
 with a 35vh cap and vertical overflow. Keep topic headings
 for longer driver input lists. Use a shared 60%/40% name/value layout on all screen sizes; numeric values must not split into digits.
 Home presentation remains unchanged. No new dependency is required.
+
+### DEC-076 - Allow owner-managed permanent GRIB cleanup
+
+**Status:** Accepted by the owner on 2026-11-27.
+
+**Date:** 2026-11-27
+
+**Context:** The owner requested a fast Windows shell script for deleting local
+GFS GRIB payloads while retaining indexes and metadata, explicitly omitting
+hash verification and an external archive. The owner will execute the script.
+
+**Decision:** Permit the explicit manual `scripts/remove-weather-gribs.ps1`
+workflow documented in the ML README. Its fixed scope is ordinary `.grib` and
+`.grib2` files directly in UUID run payload folders under this checkout's
+`data/raw/weather`. Preserve indexes, JSON, checkpoints and derived artifacts.
+This supersedes DEC-066's mandatory cold-copy prerequisite for this explicit
+owner-managed workflow. The verified archive workflow remains available.
+
+**Consequences:** Permanent deletion forfeits full raw replay. The script uses
+metadata-only selection and native deletion, with optional `-WhatIf`. It
+does not inspect run completion, hash payloads or create archive/prune receipts.
+Run it with raw writers stopped and after completing the required processing.
+DEC-078 supersedes the completed-run check used by historical batch resume.
+Full raw audits require their original evidence. The script was supplied for owner-run
+execution. This decision does not establish backtest completion.
+
+### DEC-077 - Overlap historical batch downloads with serial processing
+
+**Status:** Accepted implementation choice under the owner's 2026-11-27
+request for bounded parallel historical acquisition.
+
+**Date:** 2026-11-27
+
+**Decision:** Add optional `--max-workers` to `weather-backfill batch-run`,
+defaulting to one. Concurrent threads download distinct
+run plans. A single coordinator runs offline processing and SQLite persistence,
+overlapping that processing with other downloads. Preserve the batch lock,
+per-run download locks, immutable plans, checks and existing retry policy.
+Keep `--max-jobs` as the total new-job limit. Reserve planned raw bytes and
+2 GiB scratch for each active/waiting job above the frozen free-space floor.
+
+**Consequences:** Failure or interruption stops new admission and drains active
+downloads before releasing the batch lock. Downloaded raw remains resumable.
+Serial offline processing avoids concurrent native decoding and competing
+SQLite writers within this workflow. Real network speedup remains an owner-run
+measurement. Acquisition identity and dataset/model semantics are preserved.
+
+**Owner simplification — 2026-11-27:** Remove the redundant batch resume
+CLI alias after checking callers. `batch-run` handles initial execution and
+resume with the same batch ID, including bounded concurrent downloads.
+
+### DEC-078 - Resume batches after completed-run GRIB cleanup
+
+**Status:** Accepted under the owner's 2026-11-27 request to continue persisted
+runs after permanent manual cleanup.
+
+**Date:** 2026-11-27
+
+**Decision:** When the verified run ledger reports `persisted`, skip that job
+only after checking its `succeeded` SQLite run, target date and GFS cycle
+against the frozen plan. Use the same check for sequential and concurrent
+backfill. This supersedes the full raw/archival audit previously performed
+before skipping a completed job. Use the normal collector and offline
+verification for unfinished jobs. No run keys or dates are hardcoded.
+
+**Consequences:** Missing GRIB payloads do not block completed-job skipping.
+This is a completion/identity check, not a full stored-graph or artifact audit.
+Downstream prediction and dataset verification keep their input-validation
+boundaries. Missing or mismatched database evidence fails explicitly. Full
+raw replay remains unavailable after permanent deletion.
 
 ## Open decisions
 

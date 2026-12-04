@@ -2493,8 +2493,14 @@ is not changed in this work.
      --batch-id <batch-id>
    ```
 
-   `batch-resume-live` accepts the same flags and performs the same guarded
-   resume path. `--max-jobs` limits newly completed jobs in this invocation.
+   Use `batch-run` again with the same batch ID to resume interrupted work.
+   A persisted ledger entry is checked against a `succeeded` SQLite run with
+   the planned target date and GFS cycle, then skipped. This completion check
+   reads no GRIB payloads or archive receipts, so owner-cleaned completed runs
+   can be skipped. Missing or inconsistent SQLite evidence fails explicitly.
+   Unfinished runs still use the existing download and offline verification
+   path. Prediction and joined-dataset commands perform their own input checks.
+   `--max-jobs` limits newly completed jobs in this invocation.
    Progress goes to stderr; the final JSON lists each executed run, timing,
    status and remaining job states. Raw global GRIB ranges are under
    `data/raw/weather/<run-key>/`; compact/intermediate stages are under
@@ -2514,8 +2520,32 @@ is not changed in this work.
    for investigation. `weather-ingest resume --run-key <run-key>` reruns the
    offline stages from those artifacts without GFS requests; after it succeeds,
    `batch-run` skips the persisted job and continues the unfinished batch.
-   The current batch runner stops at an unhandled job failure rather than
-   automatically continuing with later jobs.
+   The batch runner stops admitting new work after a job failure.
+
+   For concurrent downloads in `batch-run`, add
+   `--max-workers 2` and set `--max-jobs` to the total number of new jobs to
+   finish in this invocation. For example:
+
+   ```sh
+   uv run --project services/ml --locked weather-backfill batch-run --batch-id <batch-id> --max-jobs 15 --max-workers 2 --minimum-free-gib 80 --allow-live-network
+   ```
+
+   The default is one worker, preserving sequential execution. Multiple
+   threads download distinct runs while one coordinator processes completed
+   raw data and performs SQLite writes serially. Each downloader keeps its
+   existing source checks, checkpoints and retries. Admission reserves the
+   full planned raw bytes plus 2 GiB scratch per active/waiting job above the
+   batch's frozen minimum-free reserve. These conservative reservations can
+   reduce concurrency when space is tight. A fully downloaded resumable run
+   reserves scratch only. Two workers are a starting point for owner timing
+   checks; actual throughput and provider throttling remain unmeasured.
+
+   The existing batch lock spans all workers. Use one terminal per batch.
+   On an error or Ctrl+C, active downloads are allowed to finish before the
+   lock is released, which may take time during network retries. Their raw
+   checkpoints remain available to the next invocation. Offline processing
+   stops on failure, leaving completed downloads for resume. DEC-077 records
+   the concurrency boundary.
 
 5. After every selected job in the batch is `persisted`, copy its full
    evidence to a mounted **other drive** and verify the cold copy before
