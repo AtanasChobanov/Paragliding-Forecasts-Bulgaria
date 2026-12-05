@@ -97,7 +97,7 @@ def validate_features(row: ForecastInput, policy: XcPolicy, *, require_available
             raise ValueError(f"Required training feature is missing: {spec.feature_id}.")
 
 
-def joined_input(row: dict, policy: XcPolicy) -> ForecastInput:
+def joined_input(row: dict, policy: XcPolicy, *, require_available: bool = True) -> ForecastInput:
     """Project only selected physical inputs; flight evidence never enters this record."""
     weather = row["weather"]
     if weather["feature_contract_version"] != policy.feature_contract_version:
@@ -165,5 +165,5 @@ def joined_input(row: dict, policy: XcPolicy) -> ForecastInput:
             )
         },
     )
-    validate_features(result, policy, require_available=True)
+    validate_features(result, policy, require_available=require_available)
     return result

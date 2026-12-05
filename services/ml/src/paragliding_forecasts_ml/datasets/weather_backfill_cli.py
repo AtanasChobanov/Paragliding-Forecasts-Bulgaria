@@ -20,13 +20,12 @@ from ..ingestion.gfs.collector import GfsCollectionError, GfsCollector
 from ..ingestion.gfs.models import SOFIA_FLYING_WINDOW_VERSION, GfsRequest
 from ..ingestion.gfs.planner import GfsPlanner, GfsPlanningError
 from ..ingestion.gfs.transport import GfsTransportError, RetryingTransport, UrllibTransport
-from ..ingestion.weather.artifact_audit import audit_weather_artifacts
 from ..ingestion.weather.artifacts import ArtifactError, WeatherArtifactStore, repository_root
 from ..ingestion.weather.persistence_models import load_weather_usage_policy
 from ..ingestion.weather.pipeline import WeatherPipelineError, _preflight, resume_run
-from ..ingestion.weather.retention import audit_compact
 from ..ingestion.weather.serialization import canonical_json_bytes, sha256_file
 from ..ingestion.weather.state import RunStateLedger, StateError
+from ..storage.file_lock import LockBusyError, locked_weather_run
 from ..storage.sqlite import DatabaseConfigurationError, open_read_only_database
 
 
@@ -222,16 +221,22 @@ def _job_status(root: Path, job: dict) -> dict:
     }
 
 
-def _require_persisted_row(database_url: str, root: Path, run_key: str) -> None:
+def _require_persisted_row(database_url: str, root: Path, run_key: str, job: dict) -> None:
     connection = open_read_only_database(database_url, root)
     try:
         row = connection.execute(
-            "SELECT status FROM weather_ingestion_runs WHERE run_key = ?", (run_key,)
+            """SELECT r.status, r.target_local_date, p.reference_at_utc
+               FROM weather_ingestion_runs r
+               JOIN weather_product_runs p ON p.id = r.product_run_id
+               WHERE r.run_key = ?""",
+            (run_key,),
         ).fetchone()
     finally:
         connection.close()
     if row is None or row[0] != "succeeded":
         raise BackfillError("Persisted sample ledger lacks a successful SQLite run row.")
+    if (row[1], row[2]) != (job["target_local_date"], job["selected_cycle_utc"]):
+        raise BackfillError("Persisted SQLite run differs from the planned date or GFS cycle.")
 
 
 def status(args: argparse.Namespace) -> dict:
@@ -275,6 +280,88 @@ def recover_lock(args: argparse.Namespace) -> dict:
     return {"recovered_lock": str(receipt)}
 
 
+def _download_job(args, directory: Path, job: dict) -> dict:
+    root = args.project_root.resolve()
+    with locked_weather_run(root, job["run_key"]):
+        plan = RequestPlan.model_validate_json(
+            (directory / job["plan_file"]).read_bytes(), strict=True
+        )
+        started_at = _now()
+        print(
+            f"Starting {job['target_local_date']} D+{job['horizon_days']} "
+            f"{job['selected_cycle_utc']} run_key={job['run_key']}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raw = root / "data/raw/weather" / job["run_key"]
+        if raw.exists():
+            store = WeatherArtifactStore(job["run_key"], project_root=root)
+        else:
+            store = WeatherArtifactStore.create_fresh(job["run_key"], project_root=root)
+            RunStateLedger(store).initialize(occurred_at_utc=_now())
+        ledger = RunStateLedger(store)
+        snapshot = ledger.load_state()
+        if not snapshot.events:
+            if (store.raw_dir / "request-plan.json").exists() or any(
+                (store.raw_dir / "payloads").glob("*")
+            ):
+                raise BackfillError("Weather run has payloads but no state ledger.")
+            ledger.initialize(occurred_at_utc=_now())
+            snapshot = ledger.load_state()
+        if snapshot.effective_event("raw_complete") is None:
+            manifest_path = store.raw_dir / "manifest.json"
+            if manifest_path.exists():
+                raw_reference = GfsCollector._existing_reference(
+                    store, manifest_path, "raw_manifest", "application/json"
+                )
+                store.verify_raw_manifest(raw_reference)
+            else:
+                transport = RetryingTransport(UrllibTransport())
+                raw_reference = GfsCollector(transport).fetch_resumable(
+                    plan,
+                    store,
+                    progress=lambda done, total, run_key=job["run_key"]: print(
+                        f"{run_key}: ranges {done}/{total}",
+                        file=sys.stderr,
+                        flush=True,
+                    ),
+                )
+            ledger.append(
+                invocation_mode="resume",
+                stage="raw_complete",
+                disposition="complete",
+                occurred_at_utc=_now(),
+                evidence=raw_reference,
+                detail="bounded resumable technical GFS sample",
+            )
+        raw_completed_at = _now()
+    return {"started_at_utc": started_at, "raw_complete_at_utc": raw_completed_at}
+
+
+def _finish_job(args, job: dict, timing: dict) -> dict:
+    root = args.project_root.resolve()
+    print(
+        f"Raw complete {job['run_key']}; finishing offline stages",
+        file=sys.stderr,
+        flush=True,
+    )
+    result = resume_run(
+        job["run_key"],
+        args.policy_file,
+        database_url=args.database_url,
+        project_root=root,
+    )
+    return {
+        "target_local_date": job["target_local_date"],
+        "horizon_days": job["horizon_days"],
+        "run_key": job["run_key"],
+        "status": result["status"],
+        **timing,
+        "finished_at_utc": _now(),
+        "result": result,
+    }
+
+
 def run(args: argparse.Namespace) -> dict:
     if not args.allow_live_network:
         raise BackfillError("Pass --allow-live-network for source checks and missing ranges.")
@@ -297,24 +384,21 @@ def run(args: argparse.Namespace) -> dict:
         raise BackfillError("Sample writer lock exists; inspect it before recovery.") from error
     results = []
     try:
+        if getattr(args, "max_workers", 1) > 1:
+            from .weather_parallel_backfill import run_parallel
+
+            results = run_parallel(args, directory, sample, preflight.database_url)
+            return {
+                "batch_id": args.batch_id,
+                "executed_jobs": results,
+                "remaining": status(args)["jobs"],
+            }
         for job in sample["jobs"]:
             if len(results) >= args.max_jobs:
                 break
             state = _job_status(root, job)
             if state["state"] == "persisted":
-                eviction = (
-                    root
-                    / "data/processed/weather-archives"
-                    / job["run_key"]
-                    / "eviction-receipt.json"
-                )
-                if eviction.exists():
-                    audit_compact(
-                        job["run_key"], project_root=root, database_url=preflight.database_url
-                    )
-                else:
-                    audit_weather_artifacts(job["run_key"], scope="effective", project_root=root)
-                _require_persisted_row(preflight.database_url, root, job["run_key"])
+                _require_persisted_row(preflight.database_url, root, job["run_key"], job)
                 continue
             if state["state"] != "raw_complete_or_offline_pending":
                 free = shutil.disk_usage(root).free
@@ -322,82 +406,10 @@ def run(args: argparse.Namespace) -> dict:
                 scratch = 2 if getattr(args, "batch_id", None) is not None else 0
                 if free < job["selected_bytes"] + (reserve + scratch) * 2**30:
                     raise BackfillError("Free space is below planned job bytes plus reserve.")
-            plan = RequestPlan.model_validate_json(
-                (directory / job["plan_file"]).read_bytes(), strict=True
-            )
-            started_at = _now()
-            print(
-                f"Starting {job['target_local_date']} D+{job['horizon_days']} "
-                f"{job['selected_cycle_utc']} run_key={job['run_key']}",
-                file=sys.stderr,
-                flush=True,
-            )
-            raw = root / "data/raw/weather" / job["run_key"]
-            if raw.exists():
-                store = WeatherArtifactStore(job["run_key"], project_root=root)
-            else:
-                store = WeatherArtifactStore.create_fresh(job["run_key"], project_root=root)
-                RunStateLedger(store).initialize(occurred_at_utc=_now())
-            ledger = RunStateLedger(store)
-            snapshot = ledger.load_state()
-            if not snapshot.events:
-                if (store.raw_dir / "request-plan.json").exists() or any(
-                    (store.raw_dir / "payloads").glob("*")
-                ):
-                    raise BackfillError("Weather run has payloads but no state ledger.")
-                ledger.initialize(occurred_at_utc=_now())
-                snapshot = ledger.load_state()
-            if snapshot.effective_event("raw_complete") is None:
-                manifest_path = store.raw_dir / "manifest.json"
-                if manifest_path.exists():
-                    raw_reference = GfsCollector._existing_reference(
-                        store, manifest_path, "raw_manifest", "application/json"
-                    )
-                    store.verify_raw_manifest(raw_reference)
-                else:
-                    transport = RetryingTransport(UrllibTransport())
-                    raw_reference = GfsCollector(transport).fetch_resumable(
-                        plan,
-                        store,
-                        progress=lambda done, total, run_key=job["run_key"]: print(
-                            f"{run_key}: ranges {done}/{total}",
-                            file=sys.stderr,
-                            flush=True,
-                        ),
-                    )
-                ledger.append(
-                    invocation_mode="resume",
-                    stage="raw_complete",
-                    disposition="complete",
-                    occurred_at_utc=_now(),
-                    evidence=raw_reference,
-                    detail="bounded resumable technical GFS sample",
-                )
-            raw_completed_at = _now()
-            print(
-                f"Raw complete {job['run_key']}; finishing offline stages",
-                file=sys.stderr,
-                flush=True,
-            )
-            result = resume_run(
-                job["run_key"],
-                args.policy_file,
-                database_url=args.database_url,
-                project_root=root,
-            )
-            results.append(
-                {
-                    "target_local_date": job["target_local_date"],
-                    "horizon_days": job["horizon_days"],
-                    "run_key": job["run_key"],
-                    "status": result["status"],
-                    "started_at_utc": started_at,
-                    "raw_complete_at_utc": raw_completed_at,
-                    "finished_at_utc": _now(),
-                    "result": result,
-                }
-            )
-            if result["status"] not in {
+            timing = _download_job(args, directory, job)
+            completed = _finish_job(args, job, timing)
+            results.append(completed)
+            if completed["status"] not in {
                 "inserted",
                 "revalidated_no_op",
                 "recovered_committed_write",
@@ -458,12 +470,17 @@ def build_parser() -> argparse.ArgumentParser:
     batch_create_cmd.add_argument("--max-new-gib", type=int, default=100)
     batch_create_cmd.add_argument("--minimum-free-gib", type=int, default=80)
     batch_create_cmd.add_argument("--database-url")
-    for name in ("batch-run", "batch-resume-live"):
-        command = sub.add_parser(name, help="Finish a 06Z batch through SQLite.")
-        command.add_argument("--batch-id", required=True)
-        command.add_argument("--max-jobs", type=int, default=1)
-        command.add_argument("--minimum-free-gib", type=int, default=80)
-        command.add_argument("--allow-live-network", action="store_true")
+    batch_run_cmd = sub.add_parser("batch-run", help="Start or resume a 06Z batch through SQLite.")
+    batch_run_cmd.add_argument("--batch-id", required=True)
+    batch_run_cmd.add_argument("--max-jobs", type=int, default=1)
+    batch_run_cmd.add_argument(
+        "--max-workers",
+        type=int,
+        default=1,
+        help="Concurrent downloads; offline processing stays serial.",
+    )
+    batch_run_cmd.add_argument("--minimum-free-gib", type=int, default=80)
+    batch_run_cmd.add_argument("--allow-live-network", action="store_true")
     batch_status_cmd = sub.add_parser(
         "batch-status", help="Inspect a batch's job checkpoints offline."
     )
@@ -482,8 +499,7 @@ def build_parser() -> argparse.ArgumentParser:
         resolve_cmd,
         resolution_status_cmd,
         batch_create_cmd,
-        sub.choices["batch-run"],
-        sub.choices["batch-resume-live"],
+        batch_run_cmd,
         batch_status_cmd,
         batch_recover_cmd,
     ):
@@ -503,17 +519,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(arguments: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(arguments)
-    if (
-        args.command in {"probe", "run", "resume-live", "batch-run", "batch-resume-live"}
-        and args.max_jobs < 1
-    ):
+    if args.command in {"probe", "run", "resume-live", "batch-run"} and args.max_jobs < 1:
         print("--max-jobs must be positive.", file=sys.stderr)
+        return 2
+    if getattr(args, "max_workers", 1) < 1:
+        print("--max-workers must be positive.", file=sys.stderr)
         return 2
     if args.command == "probe" and (args.maximum_total_mib < 1 or args.maximum_sample_gib < 1):
         print("Byte caps must be positive.", file=sys.stderr)
         return 2
     if (
-        args.command in {"run", "resume-live", "batch-run", "batch-resume-live", "batch-create"}
+        args.command in {"run", "resume-live", "batch-run", "batch-create"}
         and args.minimum_free_gib < 0
     ):
         print("--minimum-free-gib cannot be negative.", file=sys.stderr)
@@ -555,6 +571,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         GfsPlanningError,
         GfsTransportError,
         KeyError,
+        LockBusyError,
         OSError,
         sqlite3.Error,
         StateError,
@@ -565,7 +582,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         print(f"Weather backfill did not complete: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2, sort_keys=True))
-    if args.command in {"run", "resume-live", "batch-run", "batch-resume-live"} and any(
+    if args.command in {"run", "resume-live", "batch-run"} and any(
         job["status"] not in {"inserted", "revalidated_no_op", "recovered_committed_write"}
         for job in result["executed_jobs"]
     ):

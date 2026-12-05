@@ -14,7 +14,7 @@ from .scoring_layout import FORECAST_HORIZONS
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Probability = Annotated[FiniteFloat, Field(ge=0, le=1)]
-ArtifactKind = Literal["study", "trial", "selection", "model", "prediction"]
+ArtifactKind = Literal["study", "trial", "selection", "model", "prediction", "backtest"]
 
 
 class FileDigest(AtmosphericContract):

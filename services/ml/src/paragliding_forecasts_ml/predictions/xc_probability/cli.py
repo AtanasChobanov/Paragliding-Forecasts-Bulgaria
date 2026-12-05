@@ -15,6 +15,7 @@ from ...datasets.weather_join import WeatherJoinError
 from ...ingestion.weather.artifacts import ArtifactError
 from ...ingestion.weather.state import StateError
 from ...storage.sqlite import DatabaseConfigurationError, repository_root
+from .backtest import backtest, verify_backtest
 from .experiment import CURRENT_EXPERIMENT_VERSION, SUPPORTED_EXPERIMENT_VERSIONS
 from .model_io import train_final
 from .prediction import predict_runs
@@ -66,6 +67,17 @@ def main(arguments: Sequence[str] | None = None) -> int:
     predict.add_argument("--run-key", action="append", required=True)
     predict.add_argument("--database-url")
     predict.add_argument("--project-root", type=Path, default=repository_root())
+    evaluation = commands.add_parser(
+        "backtest", help="Evaluate the frozen independent joined season, offline."
+    )
+    evaluation.add_argument("--dataset-id", required=True)
+    evaluation.add_argument("--model-id", required=True)
+    evaluation.add_argument("--project-root", type=Path, default=repository_root())
+    replay = commands.add_parser(
+        "verify-backtest", help="Replay and verify an immutable backtest, offline."
+    )
+    replay.add_argument("--backtest-id", required=True)
+    replay.add_argument("--project-root", type=Path, default=repository_root())
     args = parser.parse_args(arguments)
     try:
         if args.command == "prepare":
@@ -94,6 +106,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
                 project_root=args.project_root,
                 database_url=args.database_url,
             )
+        elif args.command == "backtest":
+            result = backtest(
+                dataset_id=args.dataset_id, model_id=args.model_id, project_root=args.project_root
+            )
+        elif args.command == "verify-backtest":
+            result = verify_backtest(backtest_id=args.backtest_id, project_root=args.project_root)
         else:
             parser.error(f"unhandled command: {args.command!r}")
     except (

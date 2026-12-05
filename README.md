@@ -74,6 +74,10 @@ from the scientific Python ecosystem.
 The T-023 offline XC training and prediction workflow and owner-run checkpoints
 are documented in the [ML service README](services/ml/README.md#prepare-the-frozen-development-study).
 
+The T-026 offline independent-season evaluation and replay commands are documented
+in the [ML backtest workflow](services/ml/README.md#t-026-independent-2025-xc-backtest).
+Real backtest/reuse/replay execution is owner-run.
+
 ## Prerequisites
 
 - Git
