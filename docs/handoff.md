@@ -2,38 +2,32 @@
 
 ## Where to resume
 
-**T-026 implementation — 2026-12-05:** The owner accepted the implementation
-plan and requested execution, reserving all real backtest/reuse/replay commands
-for their own terminal. Current branch: `test/T-026-backtest-model`, on preparatory
-commit `94e146d`. New implementation commits are `b1924d7` (protocol/contracts),
-`961aa50` (joined projection/label pairing), `7cf0bff` (scores/date bootstrap) and
-`df447b2` (immutable publication/report/CLI). T-026 is **In Progress**, not Review
-or Done: no real season evaluation has been run by the agent.
+**T-026 owner-run backtest review — 2026-12-05:** Implementation is complete
+on `test/T-026-backtest-model` through `a940241`. The owner successfully ran the
+real evaluation, identical-ID reuse and standalone replay. Backtest ID:
+`23ee764f9a1ec4f76bbb83f64bbd275119dbfaa7915b0d5cf54f55d7b957facd`.
+Read-only review verified bundle hashes and all 726 input/prediction/audited-label
+pairs. Coverage: 242 site-days, 131 dates, all three horizons, zero missing or
+excluded rows. Positive support is **80/23/5**, correcting the earlier 100+ typo.
 
-Use the new [ML backtest workflow](../services/ml/README.md#t-026-independent-2025-xc-backtest)
-and [verification note](T-026-backtest-verification.md). Next owner action:
-run `xc-probability backtest` with the frozen IDs, repeat it for identical ID and
-`reused: true`, then `verify-backtest --backtest-id <returned-id>`. Review the
-local Bulgarian report and aggregate coverage/metrics before acceptance. Keep
-generated bundles and private flight references ignored. No downloads, SQLite,
-GRIB or weather interim artifacts are needed by this artifact-only path.
-Do not execute the real commands on the owner's behalf. The cancelled cleanup
-removal request was not applied; prior cleanup/backfill work is preserved.
+Primary Brier is 0.129400 versus 0.155278 for the development constant, a 16.665%
+relative reduction in this probability error (not accuracy). Delta CI95 is
+[-0.037563, -0.014472]. All six 100/200 horizon cells favor the model. The 300+
+pooled interval includes zero, with only five positive site-days on four dates.
+The model is useful for ranking candidates, with false alarms and imperfect
+calibration; confidence stays low. No calibration or alert tuning was performed.
+See [verification note](T-026-backtest-verification.md) for scores, FP/FN counts,
+limitations and owner execution evidence, and the
+[ML workflow](../services/ml/README.md#t-026-independent-2025-xc-backtest) for commands.
 
-Implementation: separate `evaluation_policy.json`; no holdout fit/calibration;
-development constants plus 50% classification; 9 horizon and 3 pooled cells;
-6-cell primary Brier mean; fixed calibration bins; shared 2,000 paired whole-date
-bootstrap draws; explicit missing/excluded coverage; deterministic FP/FN examples;
-full source/model-based replay. DEC-079 records the accepted protocol. Existing
-study/model/prediction formats and confidence remain unchanged.
-
-Validation: the unfiltered ML suite had 782 passing tests and one existing
-forecast-prune symlink test blocked by Windows `WinError 1314`. After adding the
-final metric edge cases, the final suite had **787 passed, 1 explicitly deselected**
-(the same environment-blocked test). No test was weakened. Ruff lint/format
-(257 files), repository structure and whitespace checks passed. Resolve the
-symlink-privilege blocker before claiming all mandatory validation passed.
-See the verification note for exact commands, environment and acceptance steps.
+T-026 is **Review**, not Done. The final implementation suite had 787 passed,
+1 explicitly deselected: the existing forecast-prune symlink test fails with
+Windows WinError 1314 before its symlink assertion. Ruff (257 files), repo check
+and whitespace checks passed. The remaining completion gate is a passing run
+of that unchanged test in an environment permitting symbolic links; do not
+weaken it or claim all mandatory checks passed. Generated data stays ignored.
+Do not rerun real backtest/prediction/acquisition commands on the owner's behalf.
+Prior cleanup/backfill work is preserved. No later ticket was started.
 
 The older checkpoints below are historical context.
 

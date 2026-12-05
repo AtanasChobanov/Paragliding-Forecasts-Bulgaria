@@ -47,11 +47,11 @@ Generated output and private flight references stay local and ignored.
 
 Expected owner-run input coverage is 726 rows, 242 per D+1/D+2/D+3, 242 distinct
 site-days on 131 target dates, zero exclusions and no missing predictions.
-Known 100+/200+/300+ support is respectively 100/23/5 positive site-days,
+Known 100+/200+/300+ support is respectively 80/23/5 positive site-days,
 with the five 300+ events on only four dates. The audited calendar has 2,555
 site-days, including 2,313 unknown for each threshold. No-flight days are not
-negative examples. No actual performance scores are claimed until owner-run
-execution and report review.
+negative examples. The owner-run backtest, reuse and replay passed on 2026-12-05; actual scores
+and interpretation are recorded in the verification note below.
 
 The comparator is the weighted development frequency from unique site-days:
 P100 = 212/736, P200 = 42/736 and P300 = (42/736)*(3/42). Development conversion
@@ -95,7 +95,7 @@ remain unchanged: baseline, uncalibrated, low confidence. These results concern
 recorded XC outcomes in the activity-conditioned cohort, not flight safety.
 
 See [T-026 verification](../../docs/T-026-backtest-verification.md) for the
-implementation checks and pending owner-run acceptance.
+implementation checks, real owner-run results and remaining validation gate.
 
 ## T-023 XC probability baseline
 
