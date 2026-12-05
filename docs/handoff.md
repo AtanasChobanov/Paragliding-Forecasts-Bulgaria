@@ -20,14 +20,28 @@ See [verification note](T-026-backtest-verification.md) for scores, FP/FN counts
 limitations and owner execution evidence, and the
 [ML workflow](../services/ml/README.md#t-026-independent-2025-xc-backtest) for commands.
 
-T-026 is **Review**, not Done. The final implementation suite had 787 passed,
-1 explicitly deselected: the existing forecast-prune symlink test fails with
-Windows WinError 1314 before its symlink assertion. Ruff (257 files), repo check
-and whitespace checks passed. The remaining completion gate is a passing run
-of that unchanged test in an environment permitting symbolic links; do not
-weaken it or claim all mandatory checks passed. Generated data stays ignored.
+**Completion — 2026-12-06:** The owner ran the unchanged
+forecast-prune symlink test in administrator PowerShell: **1 passed in 2.51s**
+(Python 3.12.10, pytest 9.1.1). The Windows privilege blocker is resolved.
+Combined evidence is the earlier 787 passing tests plus this separately passing
+previously deselected test; no fresh combined full-suite run is claimed.
+Ruff (257 files), repository structure and whitespace checks passed. The English
+report retains the metrics, formulas, limitations and reproduction dependencies.
+No calibration or confidence promotion was added. Generated data stays ignored.
 Do not rerun real backtest/prediction/acquisition commands on the owner's behalf.
 Prior cleanup/backfill work is preserved. No later ticket was started.
+
+**Report documentation expansion — 2026-12-05:** The committed-location
+[T-026 report](T-026-backtest-verification.md) now explains all horizon scores,
+classification formulas/counts at both cutoffs, pooled calibration bins, paired
+95% date-bootstrap intervals and anonymized real FP/FN examples. It is the
+standalone GitHub-facing report; the ignored generated bundle retains full local
+evidence. Dependency inspection confirmed six required local source directories:
+model, backtest joined dataset, frozen study, cohort, label audit and acquisition
+metadata (including job receipts/request plans). The original development joined
+folder and trial/selection folders are provenance only; no SQLite/raw GRIB or
+weather interim is read. Replay additionally needs the backtest output bundle.
+Only documentation changed; no real evaluation or pipeline command ran.
 
 The older checkpoints below are historical context.
 
