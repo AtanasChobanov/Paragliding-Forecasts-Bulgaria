@@ -222,7 +222,29 @@ The API loads the root `.env` when present and validates only values it uses.
 | `FORECAST_DATA_MODE` | `sqlite`                | `sqlite` for published forecasts or explicit `mock` for demo |
 | `DATABASE_URL`       | `file:./data/local/paragliding.db` | Repository-relative `file:` URL below `data/` |
 
-The API opens the configured SQLite file read-only and closes it on shutdown.
+The API opens the configured SQLite file read-only for forecast and watchlist
+queries. The local watchlist uses a separate connection for acknowledgments.
+
+### Daily watchlist
+
+Apply the T-028 database migration before starting the API in SQLite mode.
+The watchlist is available on `127.0.0.1`, `::1`, and `localhost` bindings.
+Keep the API on loopback behind any owner-authenticated private proxy. The
+watchlist routes rely on that access boundary and have no login flow.
+
+- `GET /api/v1/alerts` returns only active unread `daily_watchlist` entries
+  and their unpaginated count.
+- `GET /api/v1/alert-evaluations` includes active and inactive history.
+- `GET /api/v1/alert-evaluations/:id` returns the exact forecast lineage and
+  probabilities on a 0–1 scale.
+- `PATCH /api/v1/alerts/:id/acknowledgment` accepts `{"acknowledged":true}`.
+  The trusted browser origin is `CORS_ORIGIN`. Repeated acknowledgment is
+  successful. The isolated writer waits up to one second on SQLite contention
+  and returns a retryable 503 if the database stays busy.
+
+Both lists accept `limit` (default 20, maximum 50) and the previous page's
+`nextCursor`. In mock mode or on a non-loopback bind host, list responses have
+status `unavailable` and the API opens no acknowledgment connection.
 An invalid path, missing file or missing forecast schema aborts startup.
 A correctly migrated database with no publications starts normally. Existing
 `.env` files with `FORECAST_DATA_MODE=mock` continue to select mock mode. Set
