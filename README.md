@@ -12,10 +12,10 @@ result as an inspectable daily dashboard.
 
 ## Project status
 
-T-025 connects the operational GFS 06Z publications in SQLite to the React
-home dashboard and detailed site/date view through the Express API. The final
-detail iteration is awaiting owner review. See [the backlog](docs/tasks.md) and [handoff](docs/handoff.md) for the
-current ticket and verification status.
+The React dashboard and forecast detail read operational GFS 06Z publications
+from SQLite through the Express API. T-028 adds the owner watchlist for 100+
+and 200+ km signals. See [the backlog](docs/tasks.md) and
+[handoff](docs/handoff.md) for verification and local acceptance status.
 
 ## Current dashboard
 
@@ -32,6 +32,14 @@ Detail shows all 67 XC inputs, metric-specific published drivers and eleven
 cloudbase hours with distinct regimes and height references. Panels paginate
 within one viewport. The information buttons identify synthetic data in
 explicit `mock` mode.
+
+After applying the database migrations, the SQLite dashboard shows the latest
+forecast source, cycle and publication time on the map. The header bell opens
+active unread notifications. **Alert Watchlist** opens the full history with
+links to the forecasts that triggered each alert. A clean database starts
+with the seeded site catalog and empty forecast and alert tables. The owner
+runs the publication and preview commands from the
+[ML README](services/ml/README.md#evaluate-the-daily-watchlist-t-028).
 
 ## Repository layout
 
@@ -132,6 +140,10 @@ GET /api/v1/sites
 GET /api/v1/forecasts?siteSlug=sopot&date=YYYY-MM-DD
 GET /api/v1/forecasts/summaries?date=YYYY-MM-DD&siteSlugs=sopot,zlatitsa
 GET /api/v1/forecasts/days?siteSlug=sopot
+GET /api/v1/alerts
+GET /api/v1/alert-evaluations
+GET /api/v1/alert-evaluations/:id
+PATCH /api/v1/alerts/:id/acknowledgment
 ```
 
 The summary route supplies one or several dashboard cards for a selected date.

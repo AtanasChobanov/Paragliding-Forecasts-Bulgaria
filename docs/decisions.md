@@ -92,6 +92,7 @@ consequences. Temporary progress and Git state belong in
 | DEC-076     | Allow owner-managed permanent GRIB cleanup | Accepted | 2026-11-27 |
 | DEC-077     | Overlap historical batch downloads with serial processing | Accepted | 2026-11-27 |
 | DEC-078     | Resume batches after completed-run GRIB cleanup | Accepted | 2026-11-27 |
+| DEC-080     | Start alerts with an owner-only dashboard watchlist and provisional thresholds | Accepted | 2026-12-13 |
 
 ## Individual decisions
 
@@ -3402,6 +3403,74 @@ The report estimates recorded XC outcomes in the activity-conditioned cohort,
 not all calendar days or flight safety. Real backtest/reuse/replay commands are
 owner-run; synthetic checks alone do not complete T-026.
 
+### DEC-080 - Start alerts with an owner-only dashboard watchlist and provisional thresholds
+
+**Status:** Accepted by the owner for the initial channel and thresholds.
+T-028 implements the detailed behavior below.
+
+**Date:** 2026-12-13
+
+**Decision:** Implement the first alert channel as a dashboard watchlist for
+the owner only, without Telegram or another external delivery channel. Start
+100+ activation at P100 >= 0.40 and withdraw that criterion only below 0.35;
+start 200+ activation at P200 >= 0.15 and withdraw only below 0.12. These are
+initial settings, not final or empirically optimal thresholds. Do not create
+an independent 300+ alert.
+
+Evaluate these settings on historical development evidence without tuning on
+the reserved 2025 season. The requested evidence includes weekly alert counts,
+confirmation and missed recorded 100+/200+ outcomes, and one same-site/date
+D+3 through D+1 history. Distinguish missing forecast updates from withdrawn
+criteria. Show forecast source and the latest forecast timestamp on the map.
+Retain the 20:00 Europe/Sofia update target; this decision does not establish
+an operational delivery SLA.
+
+**Consequences:** The previous watchlist-plus-Telegram proposal is superseded
+for the first version. The supplied response does not explicitly approve all
+proposed material-change cutoffs, OD-change messages or final-evening message
+rules. Confirm those semantics in the detailed plan. Deployment-machine and
+possible future Telegram choices remain deferred until after the local test.
+This decision does not select a schema, evaluator language or new dependency,
+and does not mark T-027 or T-028 complete.
+
+**Refinement accepted 2026-12-15:** Keep alert policies as versioned JSON
+resource files rather than introducing a policy table. Persist structured
+codes and data rather than a plain-text message; each channel owns its
+presentation. The owner requested a simpler single-table persistence proposal
+instead of separate evaluation/event tables. The precise single-table schema
+is still under discussion. Future external delivery state belongs to its
+own channel/recipient tracking when that channel is implemented.
+
+**Refinement accepted 2026-12-17:** Use two tables. Append one evaluation
+per alert-worthy event and distance threshold (100 or 200 km). Each evaluation
+can have multiple channel notification records. The first channel is the daily
+watchlist, with notifications unread until opened. Activation, withdrawal,
+reactivation and changes of at least 10 percentage points for 100+ or 5 for
+200+ can trigger notifications. Missing or restored forecasts are handled as
+forecast freshness in the dashboard. OD changes and reaching D+1 on their
+own do not trigger notifications.
+This supersedes the single-table proposal. The versioned policy resources
+and channel-specific rendering still apply.
+
+**Normalization refinement:** Each evaluation requires a foreign key to the
+exact published prediction. The prediction graph supplies the site, target
+and issue dates, and historical presentation data. In the physical
+schema, use prediction ID, threshold, event type and immutable policy version
+as the deduplication tuple. Derive criterion state from the event history.
+
+**Implementation refinement:** Order signal state by forecast cycle,
+publication time and IDs. A probability-change event preserves earlier active
+events. Withdrawal and reactivation deactivate every prior active event for
+the same site, target date and threshold while preserving read flags. The
+Python evaluator runs inside `forecast-publish` after the current issue's
+publication jobs, including partial publication and retries. The owner can
+replay retained operational issues with the read-only preview command.
+The watchlist is available on loopback API bindings. A deployment proxy uses
+its own owner access control and forwards to the loopback API.
+
+**Related files:** [task backlog](tasks.md), [handoff](handoff.md),
+[initial alert model](project-brief.md#11-initial-data-model).
+
 ## Open decisions
 
 | Question                                                                                                                  | Options / constraints                                                                                                                                                                                                                                              | Resolve by                                                               |
@@ -3409,7 +3478,7 @@ owner-run; synthetic checks alone do not complete T-026.
 | What are the final coordinates, aliases, and catchment radii for each site?                                               | Current map points are provisional; Pastrina and the Dobrich regional model need particular confirmation.                                                                                                                                                          | T-009.                                                                   |
 | What retention, attribution, licensing, and rate limits apply beyond the current XCContest browser workflow?              | T-013 has a project-owner-confirmed ordinary low-volume UI workflow; do not extend it to bulk/commercial use or SkyNomad without explicit terms.                                                                                                                   | Before broader collection or product use.                                |
 | What final production attribution, retention, and archive-operation wording is required for the selected weather sources? | T-018 uses direct NOAA GFS. T-038 may add CDS ERA5 only after its evidence gate; preserve source/permission evidence and the applicable Copernicus/ECMWF attribution if it does. Confirm final product wording and retention operations before commercial release. | Before a commercial release.                                             |
-| Which first alert channel should be implemented?                                                                          | Dashboard watchlist, email, Telegram, or another agreed channel; the primary issue uses the accepted prior-evening cutoff and still requires deduplication.                                                                                                                                      | T-027/T-028.                                                             |
+| How should later external alert delivery and deployment work? | DEC-080 selects an owner-only dashboard watchlist first. Choose the execution machine after the local test; consider Telegram only if subsequently requested. | After the local T-028 test. |
 | Has T-022 been observationally calibrated? | The owner-run version 2 replay and output-consistency review passed for 36 runs; they do not establish meteorological accuracy. Conditional LCL and estimated bases remain explicitly uncalibrated. | Later independent validation; T-039 covers GFS/profile comparison. |
 | What deployment/distribution model is required beyond local development?                                                  | The MVP is local-first; cloud/distributed infrastructure needs a demonstrated requirement.                                                                                                                                                                         | No task assigned; decide when deployment becomes an accepted scope item. |
 | What license should the repository use?                                                                                   | No open-source license is currently selected.                                                                                                                                                                                                                      | Repository owner decision; no task assigned.                             |
