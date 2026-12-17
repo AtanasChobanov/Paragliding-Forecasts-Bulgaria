@@ -49,7 +49,24 @@ issues for December 14–15, 2026, using `xc-alert-policy/1` and the saved XC
 model. Both issues were `evaluated`. Every event count was zero for both
 criteria. December 14 had D+1 only and publication ID 23 was late. December 15
 had all three horizons and no late publications. The preview measures policy
-behavior on retained forecasts. Live alert availability remains unverified.
+behavior on retained forecasts.
+
+### Owner-run operational publication
+
+The owner's automatic `forecast-publish` run for the December 17, 2026 06Z
+issue reported `status: complete` for publication and alerts. It published
+D+1, D+2 and D+3 as IDs 27, 25 and 26 respectively. SQLite confirmed seven
+predictions per horizon. The evaluator checked 42 criteria with no skips and
+recorded zero events and notifications. The largest stored probabilities across
+the three horizons were 3.16% for 100+ km and 0.24% for 200+ km.
+
+The evaluator took about 3.3 ms and finished at 20:08:19 Sofia, 499 seconds
+after the 20:00 target. The owner started the command at 19:26:41 Sofia.
+Weather processing dominated the run and the last publication committed at
+20:08:18 Sofia. T-029 owns delivery timing verification. This run verifies
+operational evaluation with zero qualifying events. Notification creation and
+acknowledgment were verified with fixtures. The pasted report did not include
+the shell exit code.
 
 ### API and dashboard
 
@@ -66,17 +83,6 @@ smoke tests. `repo:check`, `db:check`, `typecheck`, `lint`, `format:check`,
 `build`, `git diff --check`, and Ruff passed. The build emitted a Vite
 chunk-size warning. The clean local-test ZIP is generated from committed
 sources and includes `.env.example` and the setup instructions.
-
-The next owner-run command is an operational publication for the current
-Sofia issue. Run this from the repository root and share the report's `alerts`
-section and the exit code.
-
-```bash
-uv run --project services/ml --locked forecast-publish \
-  --database-url file:./data/local/paragliding.db \
-  --model-id 5c469fdfebd87261f2070af6d0479cfbe8177d29982fc858cea27af1687e3cbc \
-  --issue-date "$(TZ=Europe/Sofia date +%F)" --allow-live-network
-```
 
 ## Agreed alert behavior and plan review
 
