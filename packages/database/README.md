@@ -30,6 +30,15 @@ The migrations use SQLite `STRICT` tables. Drizzle Kit does not yet declare
 that table option in the TypeScript schema, so every reviewed generated
 migration receives only the minimum explicit `STRICT` amendment before review.
 
+The T-028 `create_alert_watchlist` migration adds two empty tables to the
+forecast schema and preserves existing publications. `alert_evaluations` links
+each 100 or 200 km event to its exact prediction and policy version. `alerts`
+stores one `daily_watchlist` notification per evaluation. New evaluations are
+active and new notifications are unread. Both timestamps use UTC to the second
+(`YYYY-MM-DDTHH:MM:SSZ`); foreign keys protect the forecast and evaluation
+records referenced by the watchlist. Apply the migration with `db:migrate`
+before enabling the alert writer.
+
 The first T-020 hourly-source-timing migration adds nullable
 `weather_product_valid_times.required_inputs_last_modified_at_utc`. GFS stores
 the maximum verified GRIB/`.idx` Last-Modified time for one valid hour; a

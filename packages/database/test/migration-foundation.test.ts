@@ -258,7 +258,7 @@ describe("database foundation migrations", () => {
 
     expect(sqlite.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     expect(sqlite.prepare("SELECT count(*) AS count FROM __drizzle_migrations").get()).toEqual({
-      count: 20,
+      count: 21,
     });
 
     if (databaseUrl === undefined) {
@@ -268,7 +268,7 @@ describe("database foundation migrations", () => {
     runMigrations(databaseUrl);
 
     expect(sqlite.prepare("SELECT count(*) AS count FROM __drizzle_migrations").get()).toEqual({
-      count: 20,
+      count: 21,
     });
     expect(
       sqlite
@@ -867,9 +867,14 @@ describe("database foundation migrations", () => {
 const migrationsDirectory = fileURLToPath(new URL("../drizzle/", import.meta.url));
 const weatherMigrationDirectory = "20260820160216_create_weather_foundation";
 const dailyWeatherMigrationDirectory = "20260908181331_refactor_daily_weather_persistence";
-const insertPublication = (id: number, weatherId: number, model: string): void => {
-  activeConnection()
-    .sqlite.prepare(
+const insertPublication = (
+  id: number,
+  weatherId: number,
+  model: string,
+  targetConnection = activeConnection(),
+): void => {
+  targetConnection.sqlite
+    .prepare(
       `INSERT INTO prediction_runs (
          id, weather_ingestion_run_id, xc_model_id, created_at_utc,
          cloudbase_method_version, overdevelopment_policy_version
@@ -993,9 +998,119 @@ describe("prediction publication schema", () => {
   });
 });
 
+const insertForecastForAlerts = (targetConnection = activeConnection()): void => {
+  insertWeatherGraph(targetConnection);
+  insertPublication(1, 10, "model-a", targetConnection);
+  targetConnection.sqlite.exec(`
+    INSERT INTO predictions (
+      id, prediction_run_id, daily_feature_snapshot_id, cloudbase_summary_state, p_100km, p_200km
+    ) VALUES (1, 1, 10, 'blue', 0.5, 0.2);
+  `);
+};
+
+describe("alert watchlist schema", () => {
+  const timestamp = "2026-08-20T14:00:00Z";
+
+  it("creates STRICT tables and retains one watchlist record per event and channel", () => {
+    const sqlite = activeConnection().sqlite;
+    expect(
+      sqlite
+        .prepare(
+          "SELECT name, strict FROM pragma_table_list WHERE name IN ('alert_evaluations', 'alerts') ORDER BY name",
+        )
+        .all(),
+    ).toEqual([
+      { name: "alert_evaluations", strict: 1 },
+      { name: "alerts", strict: 1 },
+    ]);
+
+    insertForecastForAlerts();
+    const insertEvaluation = sqlite.prepare(`
+      INSERT INTO alert_evaluations (id, prediction_id, threshold_km, event_type, policy_version, created_at_utc)
+      VALUES (?, ?, ?, 'activated', 'xc-alert-policy/1', ?)
+    `);
+    const insertAlert = sqlite.prepare(`
+      INSERT INTO alerts (evaluation_id, delivery_channel, created_at_utc)
+      VALUES (?, 'daily_watchlist', ?)
+    `);
+
+    insertEvaluation.run(10, 1, 100, timestamp);
+    insertEvaluation.run(20, 1, 200, timestamp);
+    insertAlert.run(10, timestamp);
+    insertAlert.run(20, timestamp);
+    expect(
+      sqlite
+        .prepare(
+          `SELECT evaluation.prediction_id, evaluation.threshold_km, evaluation.active, alert.acknowledged
+           FROM alert_evaluations AS evaluation JOIN alerts AS alert ON alert.evaluation_id = evaluation.id
+           ORDER BY evaluation.threshold_km`,
+        )
+        .all(),
+    ).toEqual([
+      { prediction_id: 1, threshold_km: 100, active: 1, acknowledged: 0 },
+      { prediction_id: 1, threshold_km: 200, active: 1, acknowledged: 0 },
+    ]);
+
+    expect(() => insertEvaluation.run(30, 1, 100, timestamp)).toThrow("UNIQUE constraint failed");
+    expect(() => insertAlert.run(10, timestamp)).toThrow("UNIQUE constraint failed");
+    expect(() => insertEvaluation.run(30, 99, 100, timestamp)).toThrow(
+      "FOREIGN KEY constraint failed",
+    );
+    expect(() => insertAlert.run(99, timestamp)).toThrow("FOREIGN KEY constraint failed");
+    expectSqlFailure("DELETE FROM predictions WHERE id = 1");
+    expectSqlFailure("DELETE FROM alert_evaluations WHERE id = 10");
+  });
+
+  it("rejects invalid alert values, timestamp formats and UTC calendar dates", () => {
+    insertForecastForAlerts();
+    const sqlite = activeConnection().sqlite;
+    const insertEvaluation = sqlite.prepare(`
+      INSERT INTO alert_evaluations (prediction_id, threshold_km, event_type, active, policy_version, created_at_utc)
+      VALUES (1, ?, ?, ?, ?, ?)
+    `);
+    for (const [parameters, constraint] of [
+      [[300, "activated", 1, "xc-alert-policy/1", timestamp], "threshold"],
+      [[100, "restored", 1, "xc-alert-policy/1", timestamp], "event_type"],
+      [[100, "activated", 2, "xc-alert-policy/1", timestamp], "active"],
+      [[100, "activated", 1, " ", timestamp], "policy_version"],
+      [[100, "activated", 1, "xc-alert-policy/1", "2026-08-20T17:00:00+03:00"], "created_at_utc"],
+      [[100, "activated", 1, "xc-alert-policy/1", "2026-02-29T14:00:00Z"], "created_at_utc"],
+    ] as const) {
+      expect(() => insertEvaluation.run(...parameters)).toThrow(
+        `alert_evaluations_${constraint}_check`,
+      );
+    }
+    expect(() =>
+      insertEvaluation.run("100 km", "activated", 1, "xc-alert-policy/1", timestamp),
+    ).toThrow("cannot store TEXT value in INTEGER column");
+
+    const { lastInsertRowid: evaluationId } = insertEvaluation.run(
+      100,
+      "activated",
+      1,
+      "xc-alert-policy/1",
+      timestamp,
+    );
+    const insertAlert = sqlite.prepare(`
+      INSERT INTO alerts (evaluation_id, delivery_channel, acknowledged, created_at_utc)
+      VALUES (?, ?, ?, ?)
+    `);
+    expect(() => insertAlert.run(evaluationId, "telegram", 0, timestamp)).toThrow(
+      "alerts_delivery_channel_check",
+    );
+    expect(() => insertAlert.run(evaluationId, "daily_watchlist", -1, timestamp)).toThrow(
+      "alerts_acknowledged_check",
+    );
+    expect(() =>
+      insertAlert.run(evaluationId, "daily_watchlist", 0, "2026-08-20T24:00:00Z"),
+    ).toThrow("alerts_created_at_utc_check");
+  });
+});
+
 const copernicusElevationMigrationDirectory = "20260824184712_set_copernicus_site_elevations";
 const hourlyTimingMigrationDirectory = "20261006194824_t020_gfs_hourly_source_timing";
 const prePublicationMigrationDirectory = "20261006203210_t020_drop_product_available_at";
+const publicationMigrationDirectory = "20261116205434_create_prediction_publications";
 
 let upgradeConnection: DatabaseConnection | undefined;
 let upgradeTestDirectory: string | undefined;
@@ -1011,6 +1126,36 @@ afterEach(() => {
 });
 
 describe("weather foundation upgrade", () => {
+  it("adds alert tables to a populated forecast database without changing the publication", () => {
+    mkdirSync(dataLocalDirectory, { recursive: true });
+    upgradeTestDirectory = mkdtempSync(join(dataLocalDirectory, "t028-alert-upgrade-test-"));
+    const oldMigrationsDirectory = join(upgradeTestDirectory, "old-migrations");
+    mkdirSync(oldMigrationsDirectory);
+    for (const entry of readdirSync(migrationsDirectory, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name <= publicationMigrationDirectory) {
+        cpSync(join(migrationsDirectory, entry.name), join(oldMigrationsDirectory, entry.name), {
+          recursive: true,
+        });
+      }
+    }
+    const databaseUrl = `file:./data/local/${basename(upgradeTestDirectory)}/upgrade.db`;
+    upgradeConnection = openDatabase(databaseUrl);
+    migrate(upgradeConnection.db, { migrationsFolder: oldMigrationsDirectory });
+    insertForecastForAlerts(upgradeConnection);
+    const sqlite = upgradeConnection.sqlite;
+    const predictionsBefore = sqlite.prepare("SELECT * FROM predictions").all();
+    const runsBefore = sqlite.prepare("SELECT * FROM prediction_runs").all();
+
+    runMigrations(databaseUrl);
+    runMigrations(databaseUrl);
+
+    expect(sqlite.prepare("SELECT * FROM predictions").all()).toEqual(predictionsBefore);
+    expect(sqlite.prepare("SELECT * FROM prediction_runs").all()).toEqual(runsBefore);
+    expect(sqlite.prepare("SELECT * FROM alert_evaluations").all()).toEqual([]);
+    expect(sqlite.prepare("SELECT * FROM alerts").all()).toEqual([]);
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+
   it("adds forecast publications to a populated weather database", () => {
     mkdirSync(dataLocalDirectory, { recursive: true });
     upgradeTestDirectory = mkdtempSync(join(dataLocalDirectory, "t025-publication-upgrade-test-"));

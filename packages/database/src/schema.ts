@@ -2062,3 +2062,59 @@ export const predictionDriverInputs = sqliteTable(
     ),
   ],
 );
+
+export const alertEvaluations = sqliteTable(
+  "alert_evaluations",
+  {
+    id: integer("id").primaryKey(),
+    predictionId: integer("prediction_id")
+      .notNull()
+      .references(() => predictions.id, { onDelete: "restrict" }),
+    thresholdKm: integer("threshold_km").notNull(),
+    eventType: text("event_type").notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    policyVersion: text("policy_version").notNull(),
+    createdAtUtc: text("created_at_utc").notNull(),
+  },
+  (table) => [
+    unique("alert_evaluations_prediction_event_unique").on(
+      table.predictionId,
+      table.thresholdKm,
+      table.eventType,
+      table.policyVersion,
+    ),
+    check("alert_evaluations_threshold_check", sql`${table.thresholdKm} IN (100, 200)`),
+    check(
+      "alert_evaluations_event_type_check",
+      sql`${table.eventType} IN ('activated', 'withdrawn', 'reactivated', 'probability_changed')`,
+    ),
+    check("alert_evaluations_active_check", sql`${table.active} IN (0, 1)`),
+    check("alert_evaluations_policy_version_check", sql`length(trim(${table.policyVersion})) > 0`),
+    check(
+      "alert_evaluations_created_at_utc_check",
+      sql`strftime('%Y-%m-%dT%H:%M:%SZ', ${table.createdAtUtc}, '+0 seconds') IS ${table.createdAtUtc}`,
+    ),
+  ],
+);
+
+export const alerts = sqliteTable(
+  "alerts",
+  {
+    id: integer("id").primaryKey(),
+    evaluationId: integer("evaluation_id")
+      .notNull()
+      .references(() => alertEvaluations.id, { onDelete: "restrict" }),
+    deliveryChannel: text("delivery_channel").notNull(),
+    acknowledged: integer("acknowledged", { mode: "boolean" }).notNull().default(false),
+    createdAtUtc: text("created_at_utc").notNull(),
+  },
+  (table) => [
+    unique("alerts_evaluation_channel_unique").on(table.evaluationId, table.deliveryChannel),
+    check("alerts_delivery_channel_check", sql`${table.deliveryChannel} = 'daily_watchlist'`),
+    check("alerts_acknowledged_check", sql`${table.acknowledged} IN (0, 1)`),
+    check(
+      "alerts_created_at_utc_check",
+      sql`strftime('%Y-%m-%dT%H:%M:%SZ', ${table.createdAtUtc}, '+0 seconds') IS ${table.createdAtUtc}`,
+    ),
+  ],
+);
