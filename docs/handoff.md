@@ -53,6 +53,7 @@ behavior on retained forecasts. Live alert availability remains unverified.
 
 ### API and dashboard
 
+The alert API uses separate controller, service and SQLite repository layers.
 Commit `ba1d264` adds the versioned alert endpoints and the loopback watchlist
 write connection. Commit `bd31011` adds the unread bell and Alert Watchlist.
 The bell excludes inactive or acknowledged alerts. Opening an alert shows its

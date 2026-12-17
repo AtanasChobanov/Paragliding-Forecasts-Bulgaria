@@ -2,6 +2,7 @@ import type { AlertPageQuery } from "@paragliding-forecasts/contracts";
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 
 import { AppError } from "../../http/errors/app-error.js";
+import type { AlertRepository } from "./alert.repository.js";
 import { toForecastDate } from "../forecasts/forecast-date.js";
 
 const events = `
@@ -105,14 +106,16 @@ const page = (rows: AlertRow[], limit: number, unread: boolean) => {
   };
 };
 
-export class SqliteAlerts {
+export class SqliteAlertRepository implements AlertRepository {
   readonly #sqlite;
+  readonly #acknowledge;
   readonly #unread;
   readonly #unreadCount;
   readonly #history;
   readonly #evaluation;
 
-  constructor(sqlite: DatabaseSync) {
+  constructor(sqlite: DatabaseSync, writer: DatabaseSync) {
+    this.#acknowledge = createAlertAcknowledgmentWriter(writer);
     this.#sqlite = sqlite;
     this.#unread = sqlite.prepare(`${events}${projection}
       WHERE ${unreadFilter} AND (? IS NULL OR (alert.created_at_utc, alert.id) < (?, ?))
@@ -142,6 +145,10 @@ export class SqliteAlerts {
   history({ cursor, limit }: AlertPageQuery) {
     const time = cursor?.createdAtUtc ?? null;
     return page(this.#history.all(time, time, cursor?.id ?? null, limit + 1), limit, false);
+  }
+
+  acknowledge(id: number) {
+    return this.#acknowledge(id);
   }
 
   evaluation(id: number) {
