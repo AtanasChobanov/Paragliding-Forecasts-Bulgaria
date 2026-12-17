@@ -177,6 +177,9 @@ export const AlertBell = ({ api, icon }: { readonly api: AlertsApi; readonly ico
       </button>
       <section aria-label="Notifications" className={styles.tray} hidden={!open} id={trayId}>
         <h2>Notifications</h2>
+        {evaluations.some((item) => item.dataStatus === "mock") ? (
+          <p>Mock data · Example alerts</p>
+        ) : null}
         {query.isPending ? <p role="status">Loading notifications…</p> : null}
         {query.isError ? listFailure(() => void query.refetch()) : null}
         {first?.status === "unavailable" ? unavailable : null}
@@ -210,6 +213,9 @@ export const Watchlist = ({ api }: { readonly api: AlertsApi }) => {
   return (
     <main className={styles.page} aria-labelledby="watchlist-title">
       <h1 id="watchlist-title">Alert Watchlist</h1>
+      {evaluations.some((item) => item.dataStatus === "mock") ? (
+        <p>Mock data · Example alerts</p>
+      ) : null}
       {query.isPending ? <p role="status">Loading alert history…</p> : null}
       {query.isError ? listFailure(() => void query.refetch()) : null}
       {first?.status === "unavailable" ? unavailable : null}

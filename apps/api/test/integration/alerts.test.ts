@@ -163,19 +163,16 @@ describe("owner watchlist HTTP routes", () => {
     await request(server.app).patch(ack(1103)).send({ acknowledged: true }).expect(200);
   });
 
-  it.each([{ FORECAST_DATA_MODE: "mock" }, { API_HOST: "0.0.0.0" }])(
-    "reports an unavailable watchlist for %o",
-    async (env) => {
-      server.close();
-      server = open(env);
-      const response = await request(server.app).get(unread).expect(200);
-      expect(unreadAlertsSchema.parse(response.body)).toEqual({
-        status: "unavailable",
-        items: [],
-        unreadCount: 0,
-        nextCursor: null,
-      });
-      await request(server.app).patch(ack(1103)).send({ acknowledged: true }).expect(404);
-    },
-  );
+  it.each([{ API_HOST: "0.0.0.0" }])("reports an unavailable watchlist for %o", async (env) => {
+    server.close();
+    server = open(env);
+    const response = await request(server.app).get(unread).expect(200);
+    expect(unreadAlertsSchema.parse(response.body)).toEqual({
+      status: "unavailable",
+      items: [],
+      unreadCount: 0,
+      nextCursor: null,
+    });
+    await request(server.app).patch(ack(1103)).send({ acknowledged: true }).expect(404);
+  });
 });

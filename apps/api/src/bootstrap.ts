@@ -7,6 +7,7 @@ import type { ApiConfig } from "./config/env.js";
 import { createRootRouter } from "./http/router.js";
 import { createAlertRouter } from "./modules/alerts/alert.routes.js";
 import { SqliteAlertRepository } from "./modules/alerts/sqlite-alert.repository.js";
+import { MockAlertRepository } from "./modules/alerts/mock-alert.repository.js";
 import { AlertService } from "./modules/alerts/alert.service.js";
 import type { AlertRepository } from "./modules/alerts/alert.repository.js";
 import type { ForecastRepository } from "./modules/forecasts/forecast.repository.js";
@@ -33,6 +34,7 @@ const openForecastData = (config: ApiConfig, now: () => Date): ForecastDataSourc
     return {
       sites: new InMemorySiteRepository(),
       forecasts: new MockForecastRepository({ now }),
+      alerts: new MockAlertRepository(now()),
       close: () => undefined,
     };
   }

@@ -64,7 +64,7 @@ export const alertEvaluationSchema = z
     }),
     probability: probabilitySchema,
     previousProbability: probabilitySchema.nullable(),
-    dataStatus: z.literal("baseline"),
+    dataStatus: z.enum(["baseline", "mock"]),
     confidence: z.strictObject({ level: confidenceLevelSchema, note: textSchema.nullable() }),
   })
   .refine(

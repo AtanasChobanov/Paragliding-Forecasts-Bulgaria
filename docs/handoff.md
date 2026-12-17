@@ -68,6 +68,10 @@ operational evaluation with zero qualifying events. Notification creation and
 acknowledgment were verified with fixtures. The pasted report did not include
 the shell exit code.
 
+### Mock watchlist
+
+Mock mode now provides synthetic alert events for both thresholds and all four event types, with active/inactive and read/unread states. Acknowledgment is in memory and resets on API restart.
+
 ### API and dashboard
 
 The alert API uses separate controller, service and SQLite repository layers.

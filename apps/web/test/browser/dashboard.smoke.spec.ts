@@ -26,7 +26,7 @@ const expectDashboardForecast = async (page: Page): Promise<void> => {
   await expect(metrics.getByRole("listitem").filter({ hasText: "OD risk" })).toContainText(
     /Low|Medium|High/u,
   );
-  await expect(page.getByText("Mock data").first()).toBeVisible();
+  await expect(page.getByText("Mock data", { exact: true }).first()).toBeVisible();
 };
 
 test("loads the dashboard with the required forecast cards", async ({ page }) => {
@@ -37,14 +37,24 @@ test("loads the dashboard with the required forecast cards", async ({ page }) =>
   ).toBeVisible();
 });
 
-test("shows the watchlist as unavailable in mock mode", async ({ page }) => {
+test("shows example alert events in mock mode", async ({ page }) => {
   await openDashboard(page);
-  await page.getByRole("button", { name: "Notifications, 0 unread" }).click();
+  await page.getByRole("button", { name: /Notifications, 5 unread/u }).click();
   await expect(page.getByRole("region", { name: "Notifications" })).toContainText(
-    "The watchlist is unavailable in this mode.",
+    "Mock data · Example alerts",
   );
   await page.getByRole("link", { name: "Alert Watchlist", exact: true }).click();
-  await expect(page.getByRole("main")).toContainText("The watchlist is unavailable in this mode.");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Mock data · Example alerts");
+  for (const label of [
+    "Signal activated",
+    "Signal withdrawn",
+    "Signal reactivated",
+    "Chance changed",
+    "Inactive · Unread",
+    "Active · Read",
+  ])
+    await expect(main).toContainText(label);
 });
 
 test("opens the detailed forecast from the dashboard and returns with the selection", async ({

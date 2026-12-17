@@ -15,7 +15,7 @@ count. Opening the list keeps all entries unread. Selecting a notification
 opens its evaluation and marks that notification as read. If acknowledgment
 fails, the evaluation stays open with a retry control. **Alert Watchlist**
 shows active and inactive history, including each event's read status and
-original forecast evidence. Mock mode reports that the watchlist is unavailable.
+original forecast evidence. Mock mode shows synthetic watchlist events. Read state is held in memory and resets when the API restarts.
 
 The map displays the latest available forecast source, GFS cycle and Sofia
 publication time for the selected location and date. Missing newer issues are
