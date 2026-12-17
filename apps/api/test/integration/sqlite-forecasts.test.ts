@@ -49,6 +49,39 @@ describe("SQLite dashboard HTTP integration", () => {
     }
   });
 
+  it("marks an expected Sofia update missing when the whole cycle is absent", async () => {
+    seedForecasts(database.sqlite);
+    let asOf = new Date("2026-11-18T17:59:59Z");
+    const app = createConfiguredApp(
+      parseConfig({ DATABASE_URL: database.databaseUrl }),
+      logger,
+      () => asOf,
+    );
+    try {
+      const requestSummary = async () => {
+        const response = await request(app.app)
+          .get(paths.summaries)
+          .query({ siteSlugs: selected, date: "2026-11-19" })
+          .expect(200);
+        return forecastSummariesResponseSchema.parse(response.body).summaries[0];
+      };
+      expect(await requestSummary()).toMatchObject({
+        updateMissing: false,
+        metadata: { fromPreviousIssue: false },
+      });
+      asOf = new Date("2026-11-18T18:00:00Z");
+      expect(await requestSummary()).toMatchObject({
+        updateMissing: true,
+        metadata: {
+          fromPreviousIssue: false,
+          cycleAtUtc: "2026-11-17T06:00:00Z",
+        },
+      });
+    } finally {
+      app.close();
+    }
+  });
+
   it("uses the active SQLite site catalog and represents an empty publication database", async () => {
     database.sqlite.exec(
       "UPDATE sites SET name = 'SQLite Vitosha', latitude_deg = 42.5 WHERE id = 1",

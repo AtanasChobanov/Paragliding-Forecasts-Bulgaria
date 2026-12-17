@@ -20,6 +20,7 @@ export interface ForecastRepository {
     sites: readonly Site[],
     date: ForecastDate,
     todayDate: ForecastDate,
+    latestDueIssue: ForecastDate,
   ): Promise<readonly AvailableForecastSummary[]>;
   listDays(
     siteId: SiteId,

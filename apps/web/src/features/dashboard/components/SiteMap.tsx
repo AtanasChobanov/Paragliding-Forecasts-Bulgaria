@@ -6,13 +6,14 @@ import {
   type LatLngBounds,
   type FitBoundsOptions,
 } from "leaflet";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MapContainer, Marker, TileLayer, Tooltip, useMap } from "react-leaflet";
 
 import { getSiteLabelPresentation, openStreetMapStandardProvider } from "../map-provider.js";
 import styles from "./SiteMap.module.scss";
 
 export interface SiteMapProps {
+  readonly forecastUpdate?: ReactNode;
   readonly onSelectSite: (siteSlug: SiteSlug) => void;
   readonly selectedSite: Site;
   readonly showInstructions?: boolean;
@@ -168,6 +169,7 @@ const InstructionPin = () => (
 );
 
 export const SiteMap = ({
+  forecastUpdate,
   onSelectSite,
   selectedSite,
   showInstructions = true,
@@ -253,15 +255,17 @@ export const SiteMap = ({
           </span>
         </span>
       </div>
-      {showInstructions ? (
-        <p className={styles.instructions}>
+      {showInstructions || forecastUpdate !== undefined ? (
+        <div className={styles.instructions}>
           <InstructionPin />
-          <span>Select a pin to update the dashboard</span>
-          <span className="visually-hidden">
-            For keyboard operation, use the location selector above. Scroll-wheel zoom is disabled;
-            use the visible map controls.
-          </span>
-        </p>
+          {forecastUpdate ?? <span>Select a pin to update the dashboard</span>}
+          {showInstructions ? (
+            <span className="visually-hidden">
+              Select a pin or use the location selector above. Scroll-wheel zoom is disabled; use
+              the visible map controls.
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

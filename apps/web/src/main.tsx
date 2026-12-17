@@ -8,13 +8,16 @@ import { App } from "./App.js";
 import { AppProviders } from "./app/AppProviders.js";
 import { createDashboardQueryClient } from "./app/query-client.js";
 import { loadRuntimeConfig } from "./config/runtime-config.js";
+import { createAlertsApi } from "./services/api/alerts-api.js";
 import { createApiClient } from "./services/api/api-client.js";
 import { createDashboardApi } from "./services/api/dashboard-api.js";
 import "./styles/globals.scss";
 
 const runtimeConfig = loadRuntimeConfig();
 const queryClient = createDashboardQueryClient();
-const dashboardApi = createDashboardApi(createApiClient({ baseUrl: runtimeConfig.apiBaseUrl }));
+const apiClient = createApiClient({ baseUrl: runtimeConfig.apiBaseUrl });
+const dashboardApi = createDashboardApi(apiClient);
+const alertsApi = createAlertsApi(apiClient);
 
 const rootElement = document.getElementById("root");
 
@@ -25,7 +28,7 @@ if (!(rootElement instanceof HTMLElement)) {
 createRoot(rootElement).render(
   <StrictMode>
     <AppProviders queryClient={queryClient}>
-      <App dashboardApi={dashboardApi} />
+      <App dashboardApi={dashboardApi} alertsApi={alertsApi} />
     </AppProviders>
   </StrictMode>,
 );

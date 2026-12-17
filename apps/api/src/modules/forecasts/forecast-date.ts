@@ -8,6 +8,11 @@ const dateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: FORECAST_TIME_ZONE,
   year: "numeric",
 });
+const hourFormatter = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  hourCycle: "h23",
+  timeZone: FORECAST_TIME_ZONE,
+});
 
 export const toForecastDate = (instant: Date): ForecastDate => {
   const parts = new Map(
@@ -35,6 +40,9 @@ export const addForecastDays = (date: ForecastDate, days: number): ForecastDate 
 
   return shifted.toISOString().slice(0, 10);
 };
+
+export const latestDueForecastIssue = (instant: Date, today: ForecastDate): ForecastDate =>
+  Number(hourFormatter.format(instant)) >= 20 ? today : addForecastDays(today, -1);
 
 export const createForecastDateWindow = (
   centerDate: ForecastDate,

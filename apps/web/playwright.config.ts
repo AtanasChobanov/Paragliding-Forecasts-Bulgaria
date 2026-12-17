@@ -9,7 +9,11 @@ const fixtures = [
     mode: "sqlite",
     apiPort: 3301,
     webPort: 5374,
-    testMatch: ["dashboard.sqlite.spec.ts", "forecast-details.sqlite.spec.ts"],
+    testMatch: [
+      "dashboard.sqlite.spec.ts",
+      "forecast-details.sqlite.spec.ts",
+      "watchlist.sqlite.spec.ts",
+    ],
   },
 ].map(({ mode, apiPort, webPort, testMatch }) => ({
   mode,

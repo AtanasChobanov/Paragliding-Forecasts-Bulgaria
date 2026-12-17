@@ -96,6 +96,7 @@ export const dashboardMetadataSchema = z.discriminatedUnion("mode", [
 const availableForecastSummarySchema = forecastSummaryIdentitySchema.extend({
   availability: z.literal("available"),
   generatedAt: z.iso.datetime(),
+  updateMissing: z.boolean().optional(),
   metadata: dashboardMetadataSchema,
   outputs: dashboardOutputsSchema,
 });

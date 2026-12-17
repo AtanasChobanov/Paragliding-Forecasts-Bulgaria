@@ -667,6 +667,8 @@
 @media (max-width: 42rem) {
   .probabilityRow {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    row-gap: 0.04rem;
+    padding-block: 0.03rem;
   }
   .probabilityHeading > strong {
     font-size: 0.83rem;

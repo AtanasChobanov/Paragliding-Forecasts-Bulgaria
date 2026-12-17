@@ -37,6 +37,16 @@ test("loads the dashboard with the required forecast cards", async ({ page }) =>
   ).toBeVisible();
 });
 
+test("shows the watchlist as unavailable in mock mode", async ({ page }) => {
+  await openDashboard(page);
+  await page.getByRole("button", { name: "Notifications, 0 unread" }).click();
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText(
+    "The watchlist is unavailable in this mode.",
+  );
+  await page.getByRole("link", { name: "Alert Watchlist", exact: true }).click();
+  await expect(page.getByRole("main")).toContainText("The watchlist is unavailable in this mode.");
+});
+
 test("opens the detailed forecast from the dashboard and returns with the selection", async ({
   page,
 }) => {

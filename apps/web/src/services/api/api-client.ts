@@ -18,7 +18,12 @@ export interface GetJsonOptions<Output> {
 
 export interface ApiClient {
   get<Output>(options: GetJsonOptions<Output>): Promise<Output>;
+  patch<Output>(options: PatchJsonOptions<Output>): Promise<Output>;
 }
+
+type PatchJsonOptions<Output> = Pick<GetJsonOptions<Output>, "endpoint" | "schema"> & {
+  readonly body: unknown;
+};
 
 export interface CreateApiClientOptions {
   readonly baseUrl: string;
@@ -37,8 +42,8 @@ const parseJson = (body: string): JsonParseResult => {
   }
 };
 
-const isAbortError = (error: unknown, signal: AbortSignal): boolean =>
-  signal.aborted || (error instanceof Error && error.name === "AbortError");
+const isAbortError = (error: unknown, signal: AbortSignal | undefined): boolean =>
+  signal?.aborted === true || (error instanceof Error && error.name === "AbortError");
 
 const createBaseUrl = (baseUrl: string): URL => {
   const normalized = new URL(baseUrl);
@@ -76,86 +81,96 @@ export const createApiClient = ({
 }: CreateApiClientOptions): ApiClient => {
   const normalizedBaseUrl = createBaseUrl(baseUrl);
 
-  return {
-    async get<Output>({
+  const request = async <Output>(
+    {
       endpoint,
       schema,
       searchParameters = [],
       signal,
-    }: GetJsonOptions<Output>): Promise<Output> {
-      const requestUrl = createRequestUrl(normalizedBaseUrl, endpoint, searchParameters);
-      let response: Response;
+    }: Omit<GetJsonOptions<Output>, "signal"> & { readonly signal?: AbortSignal },
+    method: "GET" | "PATCH",
+    payload?: unknown,
+  ): Promise<Output> => {
+    const requestUrl = createRequestUrl(normalizedBaseUrl, endpoint, searchParameters);
+    let response: Response;
 
-      try {
-        response = await fetchImplementation(requestUrl, {
-          credentials: "omit",
-          headers: { Accept: "application/json, application/problem+json" },
-          method: "GET",
-          signal,
-        });
-      } catch (error) {
-        if (isAbortError(error, signal)) {
-          throw error;
-        }
-
-        throw new ApiNetworkError(error);
+    try {
+      response = await fetchImplementation(requestUrl, {
+        credentials: "omit",
+        headers: {
+          Accept: "application/json, application/problem+json",
+          ...(method === "PATCH" ? { "Content-Type": "application/json" } : {}),
+        },
+        method,
+        ...(signal === undefined ? {} : { signal }),
+        ...(method === "PATCH" ? { body: JSON.stringify(payload) } : {}),
+      });
+    } catch (error) {
+      if (isAbortError(error, signal)) {
+        throw error;
       }
 
-      let body: string;
+      throw new ApiNetworkError(error);
+    }
 
-      try {
-        body = await response.text();
-      } catch (error) {
-        if (isAbortError(error, signal)) {
-          throw error;
-        }
+    let body: string;
 
-        if (!response.ok) {
-          throw new ApiHttpError({
-            status: response.status,
-            problem: null,
-            requestId: parseRequestId(response),
-            cause: error,
-          });
-        }
-
-        throw new ApiNetworkError(error);
+    try {
+      body = await response.text();
+    } catch (error) {
+      if (isAbortError(error, signal)) {
+        throw error;
       }
-
-      const parsedJson = parseJson(body);
 
       if (!response.ok) {
-        const problem = parsedJson.success
-          ? parseProblemDetails(parsedJson.data, response.status)
-          : null;
-
         throw new ApiHttpError({
           status: response.status,
-          problem,
+          problem: null,
           requestId: parseRequestId(response),
-          cause: parsedJson.success || problem !== null ? undefined : parsedJson.error,
+          cause: error,
         });
       }
 
-      if (!parsedJson.success) {
-        throw new ApiResponseError({
-          status: response.status,
-          reason: "malformed-json",
-          cause: parsedJson.error,
-        });
-      }
+      throw new ApiNetworkError(error);
+    }
 
-      const parsedResponse = schema.safeParse(parsedJson.data);
+    const parsedJson = parseJson(body);
 
-      if (!parsedResponse.success) {
-        throw new ApiResponseError({
-          status: response.status,
-          reason: "schema-validation",
-          cause: parsedResponse.error,
-        });
-      }
+    if (!response.ok) {
+      const problem = parsedJson.success
+        ? parseProblemDetails(parsedJson.data, response.status)
+        : null;
 
-      return parsedResponse.data;
-    },
+      throw new ApiHttpError({
+        status: response.status,
+        problem,
+        requestId: parseRequestId(response),
+        cause: parsedJson.success || problem !== null ? undefined : parsedJson.error,
+      });
+    }
+
+    if (!parsedJson.success) {
+      throw new ApiResponseError({
+        status: response.status,
+        reason: "malformed-json",
+        cause: parsedJson.error,
+      });
+    }
+
+    const parsedResponse = schema.safeParse(parsedJson.data);
+
+    if (!parsedResponse.success) {
+      throw new ApiResponseError({
+        status: response.status,
+        reason: "schema-validation",
+        cause: parsedResponse.error,
+      });
+    }
+
+    return parsedResponse.data;
+  };
+  return {
+    get: (options) => request(options, "GET"),
+    patch: ({ endpoint, schema, body }) => request({ endpoint, schema }, "PATCH", body),
   };
 };

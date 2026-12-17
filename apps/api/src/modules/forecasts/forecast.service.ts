@@ -10,7 +10,12 @@ import type {
 } from "@paragliding-forecasts/contracts";
 
 import { AppError } from "../../http/errors/app-error.js";
-import { createForecastDateWindow, FORECAST_TIME_ZONE, toForecastDate } from "./forecast-date.js";
+import {
+  createForecastDateWindow,
+  FORECAST_TIME_ZONE,
+  latestDueForecastIssue,
+  toForecastDate,
+} from "./forecast-date.js";
 import {
   createMissingForecastDay,
   createMissingForecastSummary,
@@ -63,13 +68,19 @@ export class ForecastService {
   }
 
   async getForecastSummaries(query: ForecastSummariesQuery): Promise<ForecastSummariesResponse> {
-    const todayDate = toForecastDate(this.#now());
+    const asOf = this.#now();
+    const todayDate = toForecastDate(asOf);
     const catalog = await this.#siteLookup.listSites();
     const sitesBySlug = new Map(catalog.map((site) => [site.slug, site]));
     const sites = query.siteSlugs.map((slug) => requireSite(sitesBySlug.get(slug), slug));
     sites.sort((left, right) => left.id - right.id);
 
-    const predictions = await this.#forecastRepository.listSummaries(sites, query.date, todayDate);
+    const predictions = await this.#forecastRepository.listSummaries(
+      sites,
+      query.date,
+      todayDate,
+      latestDueForecastIssue(asOf, todayDate),
+    );
     const predictionsBySiteId = new Map(
       predictions.map((prediction) => [prediction.siteId, prediction]),
     );
