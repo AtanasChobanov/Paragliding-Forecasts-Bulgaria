@@ -140,13 +140,13 @@ def test_missing_metric_and_reaching_target_do_not_withdraw(alert_db):
 
 def test_whole_forecast_selection_excludes_older_model_and_nonoperational_rows(alert_db):
     older, _ = alert_db.publish(ISSUE, TARGET, 0.55, 0.25)
-    latest, _ = alert_db.publish(ISSUE, TARGET, 0.55, 0.25, omit_metric="p100")
+    _, latest = alert_db.publish(ISSUE, TARGET, 0.55, 0.25, omit_metric="p100")
     historical, _ = alert_db.publish(ISSUE, TARGET, 0.65, 0.30, purpose="historical_forecast")
     other_model, _ = alert_db.publish(ISSUE, TARGET, 0.65, 0.30, model_id="b" * 64)
-    result = evaluate(alert_db, ISSUE, older, latest, historical, other_model)
-    assert result.skips == {"ineligible_publication": 3, "missing_or_invalid_probability": 1}
+    result = evaluate(alert_db, ISSUE, older, historical, other_model)
+    assert result.skips == {"ineligible_publication": 2, "missing_or_invalid_probability": 1}
     assert result.events == {"activated": 1}
-    assert alert_db.notifications()[0][1] == 200
+    assert alert_db.notifications()[0][:2] == (latest, 200)
 
 
 def test_simultaneous_retries_deliver_once(alert_db):

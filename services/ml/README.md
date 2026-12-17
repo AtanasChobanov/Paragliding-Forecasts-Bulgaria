@@ -2960,6 +2960,44 @@ the original artifact directories. Stdout contains one JSON report. Progress
 goes to stderr. Exit codes are 0 for complete scope, 1 for partial or failed
 scope and 2 for invalid arguments.
 
+### Evaluate the daily watchlist (T-028)
+
+After the forecast jobs finish, `forecast-publish` evaluates the committed
+operational publications for the Sofia issue fixed at startup. It includes
+successful horizons from partial runs and reuses their publication IDs on
+retry. Yesterday's morning fallback and other historical publications keep
+their existing publication behavior. Each 100 or 200 km watchlist event and
+its unread notification are stored together. If this step fails, the
+forecast rows remain available and the command exits with status 1. Repeat
+the same current-issue publication command to retry the alert step.
+
+The JSON report's `alerts` section records the policy, available and missing
+horizons, evaluated criteria, events, notifications, skip reasons, and timing
+against 20:00 Sofia. The thresholds are versioned in the packaged
+`alerts/resources/alert-policy-v1.json`. They are provisional XC decision-support
+thresholds with no flight safety or delivery guarantee.
+
+To inspect an inclusive range of existing operational issues for the chosen
+model, run from the repository root:
+
+```bash
+uv run --project services/ml --locked alert-evaluate --preview \
+  --model-id <xc-model-id> \
+  --from-issue-date YYYY-MM-DD --to-issue-date YYYY-MM-DD
+```
+
+Preview opens SQLite read-only and replays the same transitions in forecast
+order. It uses up to two earlier issue dates for initial state, and reports
+event counts by criterion, examples, unavailable horizons, and publication
+IDs that missed the issue deadline. A date with usable publications and zero
+events has status `evaluated`. A date without matching publications has
+status `no_data`. Preview measures the policy on retained inputs and includes
+late publications. It makes no weather requests and does not measure timely
+notification delivery. Exit codes are 0 for a completed preview (including
+`no_data`), 1 for an execution failure, and 2 for invalid arguments.
+
+### Retain operational forecast evidence
+
 ```bash
 uv run --project services/ml --locked forecast-prune
 ```

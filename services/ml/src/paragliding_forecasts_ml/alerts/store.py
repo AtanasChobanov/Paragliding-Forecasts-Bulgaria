@@ -1,7 +1,7 @@
 """Select published GFS forecasts and persist exact watchlist events atomically."""
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -60,10 +60,10 @@ def _probability(value: object, status: str | None) -> Decimal | None:
     return probability if probability.is_finite() and 0 <= probability <= 1 else None
 
 
-def select_forecasts(
+def read_forecasts(
     connection: Connection, model_id: str, first_issue: date, last_issue: date
-) -> tuple[Forecast, ...]:
-    """Choose the latest whole forecast for each issue, site and target."""
+) -> Iterator[Forecast]:
+    """Read the selected model's operational publications in forecast order."""
     rows = connection.execute(
         f"""
         SELECT prediction.id AS prediction_id, publication.id AS publication_id,
@@ -88,7 +88,6 @@ def select_forecasts(
             ForecastHorizon(last_issue, 1).cycle,
         ),
     )
-    latest = {}
     for row in rows:
         cycle = datetime.fromisoformat(row["cycle"])
         issue = cycle.astimezone(SOFIA).date()
@@ -100,7 +99,7 @@ def select_forecasts(
             or row["source_product_key"] != f"gfs.{cycle:%Y%m%d}/06/atmos"
         ):
             continue
-        latest[issue, target, row["site_id"]] = Forecast(
+        yield Forecast(
             row["prediction_id"],
             row["publication_id"],
             row["cycle"],
@@ -111,6 +110,15 @@ def select_forecasts(
             _probability(row["p_100km"], row["p100_status"]),
             _probability(row["p_200km"], row["p200_status"]),
         )
+
+
+def latest_forecasts(forecasts: Iterable[Forecast]) -> tuple[Forecast, ...]:
+    """Choose the latest whole forecast for each issue, site and target."""
+    latest = {}
+    for forecast in forecasts:
+        key = forecast.horizon, forecast.site_id
+        if key not in latest or latest[key].order < forecast.order:
+            latest[key] = forecast
     return tuple(sorted(latest.values(), key=lambda forecast: forecast.order))
 
 
@@ -210,12 +218,17 @@ def evaluate_publications(
     with closing(open_writable_database(database_url, project_root)) as connection, connection:
         connection.row_factory = Row
         connection.execute("BEGIN IMMEDIATE")
-        forecasts = tuple(
-            forecast
-            for forecast in select_forecasts(connection, model_id, issue, issue)
-            if forecast.publication_id in selected_ids
+        eligible = tuple(read_forecasts(connection, model_id, issue, issue))
+        selected = tuple(
+            forecast for forecast in eligible if forecast.publication_id in selected_ids
         )
-        excluded = selected_ids.difference(forecast.publication_id for forecast in forecasts)
+        # The scheduler picks the reusable weather run. Alert chronology picks the latest
+        # published forecast within each confirmed horizon, even if the run IDs differ.
+        horizons = {forecast.horizon for forecast in selected}
+        forecasts = latest_forecasts(
+            forecast for forecast in eligible if forecast.horizon in horizons
+        )
+        excluded = selected_ids.difference(forecast.publication_id for forecast in selected)
         if excluded:
             result.skips["ineligible_publication"] = len(excluded)
         history = _history(connection, issue)
