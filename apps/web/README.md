@@ -8,6 +8,24 @@ compact sizes. The map and native location control use the same API catalog.
 The detailed forecast view reads the selected SQLite publication and also
 supports explicit synthetic demo mode.
 
+## Alert Watchlist
+
+In local SQLite mode, the header bell shows unread active alerts and the full
+count. Opening the list keeps all entries unread. Selecting a notification
+opens its evaluation and marks that notification as read. If acknowledgment
+fails, the evaluation stays open with a retry control. **Alert Watchlist**
+shows active and inactive history, including each event's read status and
+original forecast evidence. Mock mode shows synthetic watchlist events. Read state is held in memory and resets when the API restarts.
+
+The map displays the latest available forecast source, GFS cycle and Sofia
+publication time for the selected location and date. Missing newer issues are
+shown as forecast freshness. A withdrawn distance criterion appears in its
+alert history.
+
+The Chromium smoke suite starts disposable mock and SQLite APIs. It covers
+keyboard navigation, a failed and retried acknowledgment, the remaining
+unread notification, inactive history, and missing map forecast updates.
+
 ## Responsibilities
 
 - Render the daily forecast dashboard.

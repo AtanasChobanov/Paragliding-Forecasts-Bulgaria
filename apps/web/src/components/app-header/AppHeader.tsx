@@ -1,3 +1,7 @@
+import { NavLink } from "react-router-dom";
+
+import { AlertBell } from "../../features/alerts/Watchlist.js";
+import type { AlertsApi } from "../../services/api/alerts-api.js";
 import styles from "./AppHeader.module.scss";
 
 const CanopyMark = () => (
@@ -18,15 +22,28 @@ const BellMark = () => (
   </svg>
 );
 
-export const AppHeader = () => (
+export const AppHeader = ({ alertsApi }: { readonly alertsApi?: AlertsApi | undefined } = {}) => (
   <header className={styles.header}>
     <div className={styles.brand} aria-label="XC Forecast">
       <CanopyMark />
       <span>XC Forecast</span>
     </div>
     <span aria-hidden="true" className={styles.divider} />
-    <span className={styles.currentSection}>Dashboard</span>
-    <BellMark />
+    {alertsApi === undefined ? (
+      <span className={styles.currentSection}>Dashboard</span>
+    ) : (
+      <>
+        <nav className={styles.navigation} aria-label="Main navigation">
+          <NavLink className={styles.navLink ?? ""} to="/" end>
+            Dashboard
+          </NavLink>
+          <NavLink className={styles.navLink ?? ""} to="/watchlist">
+            Alert Watchlist
+          </NavLink>
+        </nav>
+        <AlertBell api={alertsApi} icon={<BellMark />} />
+      </>
+    )}
     <p className="visually-hidden">
       <strong>Decision support only</strong>
       <span>Not aviation weather</span>

@@ -1,0 +1,7 @@
+{
+  "policy_version": "xc-alert-policy/1",
+  "criteria": [
+    { "threshold_km": 100, "activation": 0.40, "withdrawal": 0.35, "change": 0.10 },
+    { "threshold_km": 200, "activation": 0.15, "withdrawal": 0.12, "change": 0.05 }
+  ]
+}

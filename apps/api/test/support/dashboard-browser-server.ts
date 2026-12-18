@@ -5,6 +5,7 @@ import { createConfiguredApp } from "../../src/bootstrap.js";
 import { parseConfig } from "../../src/config/env.js";
 import { startServer } from "../../src/server.js";
 import { createForecastDatabase, fixtureNow, seedForecasts } from "./forecast-database.js";
+import { seedWatchlist } from "./alert-fixtures.js";
 
 const mode = process.env.FORECAST_DATA_MODE;
 if (mode !== "mock" && mode !== "sqlite") {
@@ -25,6 +26,7 @@ try {
   if (database !== undefined) {
     seedForecasts(database.sqlite);
     seedForecastDetailEvidence(database.sqlite);
+    seedWatchlist(database.sqlite);
   }
 
   const config = parseConfig({ ...process.env, DATABASE_URL: database?.databaseUrl });

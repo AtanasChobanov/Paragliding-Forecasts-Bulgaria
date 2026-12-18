@@ -286,6 +286,22 @@ the discriminated-union branch that also requires a value and confidence. The
 `missing` branch instead requires `null` value/confidence and an explicit
 reason, preventing contradictory combinations at the HTTP boundary.
 
+## Owner watchlist
+
+After `forecast-publish` completes its scheduled work, the Python evaluator
+reads the committed horizons for the current Sofia issue. It applies the
+versioned alert policy using exact forecast chronology. A single SQLite
+transaction records each threshold event and its watchlist notification.
+The forecast graph keeps the event's source, probability and confidence
+available for historical inspection. The owner-run preview uses a read-only
+connection and replays the same transitions over an issue-date range.
+
+The loopback Express API reads alert data through its read-only connection.
+A separate write connection updates only the acknowledged flag for the
+requested watchlist row. The browser checks provenance and dates through the
+public contracts and renders the list, count and details. Forecast freshness
+uses the forecast data and Sofia issue schedule independently of alert state.
+
 ## Deferred decisions
 
 - Exact external forecast and historical archive providers

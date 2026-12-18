@@ -70,13 +70,16 @@ const dashboardCloudbaseSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ ...missingMetricFields, kind: z.literal("missing") }),
 ]);
+export const dashboardConditionsSchema = z.strictObject({
+  cloudbase: dashboardCloudbaseSchema,
+  overdevelopmentRisk: overdevelopmentMetricSchema,
+});
 export const dashboardOutputsSchema = z
   .strictObject({
     chance100KmPct: chanceMetricSchema,
     chance200KmPct: chanceMetricSchema,
     chance300KmPct: chanceMetricSchema,
-    overdevelopmentRisk: overdevelopmentMetricSchema,
-    cloudbase: dashboardCloudbaseSchema,
+    ...dashboardConditionsSchema.shape,
   })
   .superRefine(validateNestedChances);
 export const dashboardMetadataSchema = z.discriminatedUnion("mode", [
@@ -96,6 +99,7 @@ export const dashboardMetadataSchema = z.discriminatedUnion("mode", [
 const availableForecastSummarySchema = forecastSummaryIdentitySchema.extend({
   availability: z.literal("available"),
   generatedAt: z.iso.datetime(),
+  updateMissing: z.boolean().optional(),
   metadata: dashboardMetadataSchema,
   outputs: dashboardOutputsSchema,
 });

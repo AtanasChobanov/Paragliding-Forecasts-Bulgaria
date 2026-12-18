@@ -1,5 +1,5 @@
 import type { Site, SiteSlug } from "@paragliding-forecasts/contracts";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
 import { AccessibleSiteSelector } from "./AccessibleSiteSelector.js";
 import styles from "./SiteSelectorSection.module.scss";
@@ -10,6 +10,7 @@ const LazySiteMap = lazy(async () => {
 });
 
 export interface SiteSelectorSectionProps {
+  readonly forecastUpdate?: ReactNode;
   readonly onSelectSite: (siteSlug: SiteSlug) => void;
   readonly selectedSite: Site;
   readonly showInstructions?: boolean;
@@ -19,6 +20,7 @@ export interface SiteSelectorSectionProps {
 }
 
 export const SiteSelectorSection = ({
+  forecastUpdate,
   onSelectSite,
   selectedSite,
   showInstructions = true,
@@ -44,6 +46,7 @@ export const SiteSelectorSection = ({
       }
     >
       <LazySiteMap
+        forecastUpdate={forecastUpdate}
         onSelectSite={onSelectSite}
         selectedSite={selectedSite}
         showInstructions={showInstructions}

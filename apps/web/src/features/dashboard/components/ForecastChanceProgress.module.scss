@@ -10,6 +10,6 @@
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--color-primary);
+    background: var(--forecast-chance-fill, var(--color-primary));
   }
 }

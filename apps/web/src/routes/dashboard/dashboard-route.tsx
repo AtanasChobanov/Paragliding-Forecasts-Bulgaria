@@ -17,6 +17,7 @@ import {
   SelectedForecastHeading,
 } from "../../features/dashboard/components/ForecastOverview.js";
 import { OtherLocationsSection } from "../../features/dashboard/components/OtherLocationsSection.js";
+import { MapForecastUpdate } from "../../features/dashboard/components/MapForecastUpdate.js";
 import { SiteSelectorSection } from "../../features/dashboard/components/SiteSelectorSection.js";
 import { presentDashboardError } from "../../features/dashboard/dashboard-error-presentation.js";
 import {
@@ -46,9 +47,10 @@ interface SummaryDashboardProps {
   readonly dashboardApi: DashboardApi;
   readonly datesContent: ReactNode;
   readonly forecastDate: ForecastDate;
-  readonly locationSelector: ReactNode;
+  readonly onSelectSite: (siteSlug: SiteSlug) => void;
   readonly otherLocationSites: readonly Site[];
   readonly selectedSite: Site;
+  readonly sites: readonly Site[];
 }
 
 const SummaryDashboard = ({
@@ -56,9 +58,10 @@ const SummaryDashboard = ({
   dashboardApi,
   datesContent,
   forecastDate,
-  locationSelector,
+  onSelectSite,
   otherLocationSites,
   selectedSite,
+  sites,
 }: SummaryDashboardProps) => {
   const queryOptions = useMemo(() => createDashboardQueryOptions(dashboardApi), [dashboardApi]);
   const summariesQuery = useQuery({
@@ -135,7 +138,16 @@ const SummaryDashboard = ({
     <DashboardShell
       announcement={`Selected ${selectedSite.name} for ${forecastDate}.`}
       forecastDates={datesContent}
-      locationSelector={locationSelector}
+      locationSelector={
+        <SiteSelectorSection
+          onSelectSite={onSelectSite}
+          selectedSite={selectedSite}
+          sites={sites}
+          forecastUpdate={
+            summariesQuery.isSuccess ? <MapForecastUpdate summary={selectedSummary} /> : undefined
+          }
+        />
+      }
       otherBusy={summariesQuery.isPending}
       otherLocations={otherLocations}
       overview={overview}
@@ -223,9 +235,6 @@ const ResolvedDashboard = ({
     [dates, selectedDate, selectedSite.slug, setSearchParameters],
   );
 
-  const locationSelector = (
-    <SiteSelectorSection onSelectSite={selectSite} selectedSite={selectedSite} sites={sites} />
-  );
   const datesContent = forecastDaysQuery.isPending ? (
     <ContentState
       message="The selected location's five Sofia calendar dates are loading."
@@ -256,7 +265,14 @@ const ResolvedDashboard = ({
         announcement={`Selected ${selectedSite.name}.`}
         datesBusy={forecastDaysQuery.isPending}
         forecastDates={datesContent}
-        locationSelector={locationSelector}
+        locationSelector={
+          <SiteSelectorSection
+            onSelectSite={selectSite}
+            selectedSite={selectedSite}
+            sites={sites}
+            forecastUpdate={allDatesMissing ? <MapForecastUpdate summary={undefined} /> : undefined}
+          />
+        }
         otherLocations={
           <ContentState
             message="Comparison forecasts require an available date."
@@ -290,9 +306,10 @@ const ResolvedDashboard = ({
       dashboardApi={dashboardApi}
       datesContent={datesContent}
       forecastDate={selectedDate}
-      locationSelector={locationSelector}
+      onSelectSite={selectSite}
       otherLocationSites={otherLocationSites}
       selectedSite={selectedSite}
+      sites={sites}
     />
   );
 };

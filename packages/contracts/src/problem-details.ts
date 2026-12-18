@@ -4,6 +4,9 @@ export const problemCodeSchema = z.enum([
   "VALIDATION_ERROR",
   "SITE_NOT_FOUND",
   "FORECAST_NOT_FOUND",
+  "ALERT_NOT_FOUND",
+  "ALERT_ORIGIN_FORBIDDEN",
+  "ALERT_STORE_BUSY",
   "ROUTE_NOT_FOUND",
   "RESPONSE_CONTRACT_ERROR",
   "INTERNAL_SERVER_ERROR",
@@ -32,6 +35,21 @@ export const problemDefinitionByCode = {
     type: "urn:paragliding-forecasts:problem:forecast-not-found",
     title: "Forecast not found",
     status: 404,
+  },
+  ALERT_NOT_FOUND: {
+    type: "urn:paragliding-forecasts:problem:alert-not-found",
+    title: "Alert not found",
+    status: 404,
+  },
+  ALERT_ORIGIN_FORBIDDEN: {
+    type: "urn:paragliding-forecasts:problem:alert-origin-forbidden",
+    title: "Alert origin forbidden",
+    status: 403,
+  },
+  ALERT_STORE_BUSY: {
+    type: "urn:paragliding-forecasts:problem:alert-store-busy",
+    title: "Alert store busy",
+    status: 503,
   },
   ROUTE_NOT_FOUND: {
     type: "urn:paragliding-forecasts:problem:route-not-found",

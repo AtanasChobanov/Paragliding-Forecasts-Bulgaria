@@ -14,7 +14,7 @@ import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { z } from "zod";
 
 import { readSqliteForecastDetail } from "./sqlite-forecast-detail.js";
-import { toForecastDate } from "./forecast-date.js";
+import { addForecastDays, toForecastDate } from "./forecast-date.js";
 import type { ForecastRepository } from "./forecast.repository.js";
 
 // Filter by the requested site/date set before ranking. Join metric evidence only
@@ -57,7 +57,7 @@ const selectionSql = `
   )
 `;
 
-const metricSql = `json_object(
+export const metricSql = `json_object(
   'status', metric.data_status, 'confidence', metric.confidence_level,
   'note', metric.confidence_note, 'reason', metric.missing_reason_code,
   'limitations', metric.limitations_note
@@ -177,7 +177,20 @@ const chanceMetric = (
     ? { ...missingDetails(details), value }
     : { ...availableDetails(details), value: value * 100 };
 
-const cloudbaseMetric = (row: SummaryRow, details: MetricDetails): DashboardCloudbase => {
+const conditionsRowSchema = summaryRowSchema.pick({
+  risk: true,
+  score: true,
+  cloudbaseState: true,
+  height: true,
+  hourRegime: true,
+});
+type ConditionsRow = z.infer<typeof conditionsRowSchema>;
+const conditionsMetricsSchema = summaryMetricsSchema.pick({
+  cloudbase: true,
+  overdevelopment: true,
+});
+
+const cloudbaseMetric = (row: ConditionsRow, details: MetricDetails): DashboardCloudbase => {
   const state = row.cloudbaseState;
   switch (state) {
     case "cloudbase_available":
@@ -201,15 +214,43 @@ const cloudbaseMetric = (row: SummaryRow, details: MetricDetails): DashboardClou
   }
 };
 
+const mapForecastConditions = (
+  row: ConditionsRow,
+  metrics: z.infer<typeof conditionsMetricsSchema>,
+) => ({
+  cloudbase: cloudbaseMetric(row, metrics.cloudbase),
+  overdevelopmentRisk:
+    row.risk === null
+      ? { ...missingDetails(metrics.overdevelopment), value: null }
+      : {
+          ...availableDetails(metrics.overdevelopment),
+          value: row.risk,
+          score: row.score ?? undefined,
+        },
+});
+
+export const readPublishedForecastConditions = (row: unknown, metrics: unknown) =>
+  mapForecastConditions(conditionsRowSchema.parse(row), conditionsMetricsSchema.parse(metrics));
+
 const horizonSchema = z.literal([1, 2, 3]);
 const forecastHorizon = (issueDate: ForecastDate, target: ForecastDate): number =>
   (Date.parse(target) - Date.parse(issueDate)) / 86_400_000;
 
-const mapSummary = (row: SummaryRow, today: ForecastDate): AvailableForecastSummary => {
+const mapSummary = (
+  row: SummaryRow,
+  today: ForecastDate,
+  latestDueIssue?: ForecastDate,
+): AvailableForecastSummary => {
   const metrics = summaryMetricsSchema.parse(JSON.parse(row.metrics));
   const issueDate = toForecastDate(new Date(row.cycleAtUtc));
   const latestIssueDate = toForecastDate(new Date(row.latestCycleAtUtc));
   const latestHorizon = forecastHorizon(latestIssueDate, row.forecastDate);
+  const lastEligibleIssue = addForecastDays(row.forecastDate, -1);
+  const dueIssue =
+    latestDueIssue === undefined || lastEligibleIssue <= latestDueIssue
+      ? lastEligibleIssue
+      : latestDueIssue;
+  const updateDue = forecastHorizon(dueIssue, row.forecastDate) <= 3;
 
   return {
     availability: "available",
@@ -217,6 +258,7 @@ const mapSummary = (row: SummaryRow, today: ForecastDate): AvailableForecastSumm
     siteSlug: row.siteSlug,
     forecastDate: row.forecastDate,
     generatedAt: row.generatedAt,
+    ...(latestDueIssue === undefined ? {} : { updateMissing: updateDue && issueDate < dueIssue }),
     metadata: {
       mode: "sqlite",
       source: "NOAA GFS",
@@ -235,15 +277,7 @@ const mapSummary = (row: SummaryRow, today: ForecastDate): AvailableForecastSumm
       chance100KmPct: chanceMetric(row.p100, metrics.p100),
       chance200KmPct: chanceMetric(row.p200, metrics.p200),
       chance300KmPct: chanceMetric(row.p300, metrics.p300),
-      cloudbase: cloudbaseMetric(row, metrics.cloudbase),
-      overdevelopmentRisk:
-        row.risk === null
-          ? { ...missingDetails(metrics.overdevelopment), value: null }
-          : {
-              ...availableDetails(metrics.overdevelopment),
-              value: row.risk,
-              score: row.score ?? undefined,
-            },
+      ...mapForecastConditions(row, metrics),
     },
   };
 };
@@ -311,9 +345,16 @@ export class SqliteForecastRepository implements ForecastRepository {
     }
   }
 
-  listSummaries(sites: readonly Site[], date: ForecastDate, todayDate: ForecastDate) {
+  listSummaries(
+    sites: readonly Site[],
+    date: ForecastDate,
+    todayDate: ForecastDate,
+    latestDueIssue: ForecastDate,
+  ) {
     const rows = this.#summaries.all(JSON.stringify(sites.map(({ id }) => id)), date, date);
-    return Promise.resolve(rows.map((row) => mapSummary(summaryRowSchema.parse(row), todayDate)));
+    return Promise.resolve(
+      rows.map((row) => mapSummary(summaryRowSchema.parse(row), todayDate, latestDueIssue)),
+    );
   }
 
   listDays(siteId: SiteId, fromDate: ForecastDate, throughDate: ForecastDate) {

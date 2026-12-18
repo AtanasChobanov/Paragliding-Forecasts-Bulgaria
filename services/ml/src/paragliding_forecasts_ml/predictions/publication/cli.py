@@ -12,6 +12,8 @@ from multiprocessing import get_context
 from pathlib import Path
 from sqlite3 import Error as SqliteError
 
+from ...alerts.policy import load_policy as load_alert_policy
+from ...alerts.store import HORIZONS, evaluate_publications
 from ...ingestion.atmosphere.contracts import SHA256_PATTERN, UUID_V4_PATTERN
 from ...ingestion.gfs.models import GFS_SOURCE_ID
 from ...ingestion.gfs.transport import RetryingTransport, UrllibTransport
@@ -24,7 +26,7 @@ from ..xc_probability.model_io import load_model
 from .checkpoints import Checkpoints
 from .orchestration import ForecastSchedule
 from .store import require_schema
-from .weather import SITE_COUNT, utc_text
+from .weather import SITE_COUNT, ForecastHorizon, utc_text
 from .weather_jobs import WeatherJobs
 
 
@@ -88,6 +90,64 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _evaluate_alerts(
+    report: dict, issue: date, model_id: str, root: Path, database_url: str
+) -> dict:
+    horizon = ForecastHorizon(issue, 1)
+    current_jobs = [job for job in report["jobs"] if job["cycle_reference_utc"] == horizon.cycle]
+    publication_ids = {job["publication"]["id"] for job in current_jobs if job["publication"]}
+    publication_ids.update(
+        publication["id"]
+        for publication in report["visible_publications_at_start"].values()
+        if publication["cycle_reference_utc"] == horizon.cycle
+    )
+    if not current_jobs and not publication_ids:
+        return {"status": "skipped", "reason": "no_current_issue_scope"}
+
+    started = _clock()
+    policy_version = None
+    try:
+        policy = load_alert_policy()
+        policy_version = policy.policy_version
+        result = evaluate_publications(
+            project_root=root,
+            database_url=database_url,
+            model_id=model_id,
+            issue=issue,
+            publication_ids=publication_ids,
+            policy=policy,
+            clock=_clock,
+        )
+    except (RuntimeError, OSError, SqliteError, ValueError) as error:
+        outcome = {
+            "status": "failed",
+            "error": {"reason": type(error).__name__, "detail": str(error)},
+        }
+    else:
+        recorded = sum(result.events.values())
+        outcome = {
+            "status": "complete" if result.present_horizons else "no_data",
+            "present_horizons": sorted(result.present_horizons),
+            "missing_horizons": sorted(set(HORIZONS) - result.present_horizons),
+            "evaluated_criteria": result.evaluated_criteria,
+            "events_by_type": dict(result.events),
+            "recorded_evaluations": recorded,
+            "recorded_notifications": recorded,
+            "skips": dict(result.skips),
+        }
+    finished = _clock()
+    return {
+        **outcome,
+        "policy_version": policy_version,
+        "issue_local_date": issue.isoformat(),
+        "started_at_utc": utc_text(started),
+        "finished_at_utc": utc_text(finished),
+        "elapsed_seconds": (finished - started).total_seconds(),
+        "deadline_at_utc": utc_text(horizon.deadline),
+        "seconds_after_deadline": max(0.0, (finished - horizon.deadline).total_seconds()),
+    }
+
+
 def _run(args, started: datetime) -> tuple[int, dict]:
     root = args.project_root.resolve()
     preflight = _preflight(args.policy_file, args.database_url, root)
@@ -142,13 +202,21 @@ def _run(args, started: datetime) -> tuple[int, dict]:
             ) as processes,
             ThreadPoolExecutor(max_workers=1) as writer,
         ):
-            return schedule.run(
+            status, report = schedule.run(
                 threads,
                 processes,
                 writer,
                 issue_date=args.issue_date,
                 run_keys=tuple(args.run_key or ()),
             )
+        report["alerts"] = _evaluate_alerts(
+            report, schedule.today, args.model_id, root, preflight.database_url
+        )
+        if report["alerts"]["status"] == "failed":
+            report["forecast_status"] = report["status"]
+            report["status"] = "incomplete"
+            status = 1
+        return status, report
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -176,6 +244,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "finished_at_utc": utc_text(finished),
             "elapsed_seconds": (finished - started).total_seconds(),
             "jobs": [],
+            "alerts": {"status": "not_run", "reason": "forecast_schedule_did_not_finish"},
         }
     print(json.dumps(report, sort_keys=True, allow_nan=False))
     return status

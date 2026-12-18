@@ -280,7 +280,9 @@ export const seedForecasts = (sqlite: DatabaseSync) => {
     { siteId: 2, p100: 0.2 },
   ]);
   const newest = addWeather(today, tomorrow);
-  publish(newest, tomorrow, "2026-11-17T17:00:00Z", "first-model", [{ siteId: 1, p100: 0.5 }]);
+  publish(newest, tomorrow, "2026-11-17T17:00:00Z", "first-model", [
+    { siteId: 1, p100: 0.5, cloudbase: "cloudbase_available", od: "high" },
+  ]);
   publish(newest, tomorrow, "2026-11-17T18:00:00Z", "second-model", [{ siteId: 1, p100: 0.4 }]);
   publish(newest, tomorrow, "2026-11-17T18:00:00Z", "newest-model", [{ siteId: 1, p100: null }]);
   publish(

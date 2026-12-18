@@ -5,6 +5,11 @@ import { createApp } from "./app.js";
 import { API_VERSION } from "./app-metadata.js";
 import type { ApiConfig } from "./config/env.js";
 import { createRootRouter } from "./http/router.js";
+import { createAlertRouter } from "./modules/alerts/alert.routes.js";
+import { SqliteAlertRepository } from "./modules/alerts/sqlite-alert.repository.js";
+import { MockAlertRepository } from "./modules/alerts/mock-alert.repository.js";
+import { AlertService } from "./modules/alerts/alert.service.js";
+import type { AlertRepository } from "./modules/alerts/alert.repository.js";
 import type { ForecastRepository } from "./modules/forecasts/forecast.repository.js";
 import { createForecastRouter } from "./modules/forecasts/forecast.routes.js";
 import { ForecastService } from "./modules/forecasts/forecast.service.js";
@@ -20,6 +25,7 @@ import { SqliteSiteRepository } from "./modules/sites/sqlite-site.repository.js"
 interface ForecastDataSource {
   readonly sites: SiteRepository;
   readonly forecasts: ForecastRepository;
+  readonly alerts?: AlertRepository;
   readonly close: () => void;
 }
 
@@ -28,6 +34,7 @@ const openForecastData = (config: ApiConfig, now: () => Date): ForecastDataSourc
     return {
       sites: new InMemorySiteRepository(),
       forecasts: new MockForecastRepository({ now }),
+      alerts: new MockAlertRepository(now()),
       close: () => undefined,
     };
   }
@@ -44,14 +51,30 @@ const openForecastData = (config: ApiConfig, now: () => Date): ForecastDataSourc
     );
   }
 
+  let writer: ReturnType<typeof openDatabase> | undefined;
   try {
     // Preparing the adapters' statements verifies the columns and tables needed by the API.
+    const localWatchlist = ["127.0.0.1", "::1", "localhost"].includes(config.host.toLowerCase());
+    if (localWatchlist) {
+      writer = openDatabase(config.databaseUrl);
+      writer.sqlite.exec("PRAGMA busy_timeout = 1000");
+    }
     return {
       sites: new SqliteSiteRepository(connection.sqlite),
       forecasts: new SqliteForecastRepository(connection.sqlite),
-      close: connection.close,
+      ...(writer === undefined
+        ? {}
+        : { alerts: new SqliteAlertRepository(connection.sqlite, writer.sqlite) }),
+      close() {
+        try {
+          writer?.close();
+        } finally {
+          connection.close();
+        }
+      },
     };
   } catch (error) {
+    writer?.close();
     connection.close();
     throw new Error(
       "The forecast database schema is unavailable. Apply the repository's database migrations.",
@@ -72,9 +95,18 @@ export const createConfiguredApp = (config: ApiConfig, logger: Logger, now = () 
       createHealthRouter({ now, version: API_VERSION }),
       createSiteRouter({ siteService }),
       createForecastRouter({ forecastService }),
+      createAlertRouter({
+        service: new AlertService(data.alerts),
+        corsOrigin: config.corsOrigin,
+      }),
     ]);
     return {
-      app: createApp({ corsOrigin: config.corsOrigin, logger, router }),
+      app: createApp({
+        corsOrigin: config.corsOrigin,
+        logger,
+        router,
+        allowAlertAcknowledgment: data.alerts !== undefined,
+      }),
       close: data.close,
     };
   } catch (error) {
