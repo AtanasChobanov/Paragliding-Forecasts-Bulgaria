@@ -51,6 +51,57 @@ criteria. December 14 had D+1 only and publication ID 23 was late. December 15
 had all three horizons and no late publications. The preview measures policy
 behavior on retained forecasts.
 
+### Local historical alert replay, 2026-12-18
+
+The Windows machine's `data/local/paragliding.db` had zero rows in
+`prediction_runs` and `predictions` and lacked the T-028 alert tables.
+`alert-evaluate --preview` completed with `no_data` for the 367 issue dates
+from 2024-09-28 through 2025-09-29. Its SQLite reader selects operational
+publications. Historical GFS acquisitions keep their original provenance.
+
+At the user's request, the frozen T-023 model scored all 393 retained 06Z v5
+historical runs for source season 2025 using the existing read-only retained
+feature reader. This covers 131 target dates across seven sites with three
+horizons, for 2,751 rows including two missing estimates. The 726 rows shared
+with the archived T-026 backtest matched within 2.78e-17. This separate
+historical analysis used the same `xc-alert-policy/1` transition function as
+preview. The model, thresholds, database and notification state were untouched
+by the analysis. No weather requests were needed.
+
+| Threshold | First activations | Confirmed site-days | Audited negatives | Unknown outcomes | Missed positive site-days | Individual recorded flights missed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100+ | 349 | 50 of 80 | 47 | 252 | 30 | 51 |
+| 200+ | 153 | 13 of 23 | 20 | 120 | 10 | 13 |
+
+Across 13 complete issue weeks from June 2 through August 31, there were 443
+first activations and 654 total events across both thresholds, averaging 34.08
+and 50.31 per week. Date selection was activity-conditioned. There were 72
+retained summer target dates across those calendar weeks. Unknown outcomes
+were kept explicit. A first activation counts once per site, target date and
+threshold, even if later withdrawn. At D+1, 49 of 80 recorded 100+ site-days
+and 13 of 23 recorded 200+ site-days still had an active signal.
+
+The development selection, study and chronological trial files are present
+on this machine. Validation predictions for the selected recipe in folds
+2023–2024 gave 82 first 100+ activations with 58 confirmed and 59 misses,
+and 38 first 200+ activations with 19 confirmed and 13 misses. The 24 complete
+summer issue weeks in the two sampled validation folds averaged 4.67 first
+activations and 6.42 total events per week across the two thresholds.
+These raw counts describe the sampled development cohort.
+
+For Sopot on 2025-08-10, the 100+ probability went from 59.80% at D+3
+(activation) to 73.25% at D+2 and 62.95% at D+1 (two probability changes).
+The audited maximum distance was 186.99 km.
+
+Local-only outputs are in `data/local/t028-historical-alert-review/`.
+From the repository root, run `services/ml/.venv/Scripts/python.exe` with
+`data/local/t028-historical-alert-review/predict.py` and then with
+`data/local/t028-historical-alert-review/replay.py` to refresh them.
+`weekly.csv` groups outcomes by forecast issue week. `summary.json` contains
+the totals and timelines. All 16 focused alert tests passed. This playback
+is supplementary evidence for review. It does not assess operational
+publication timing or select thresholds using the holdout.
+
 ### Owner-run operational publication
 
 The owner's automatic `forecast-publish` run for the December 17, 2026 06Z
