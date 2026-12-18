@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .bellRegion {
   position: relative;
   flex: 0 0 auto;
@@ -47,70 +49,268 @@
   z-index: 1250;
   top: calc(100% + 0.4rem);
   right: 0;
-  width: min(23rem, calc(100vw - 1.5rem));
-  max-height: min(65dvh, 30rem);
-  padding: 0.85rem;
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: min(72dvh, 36rem);
+  padding: var(--space-3);
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  border-radius: var(--radius-shell);
+  background: var(--color-background);
   box-shadow: var(--shadow-shell);
+}
+
+.trayHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  color: var(--color-heading);
 
   h2 {
-    margin: 0 0 0.65rem;
-    font-size: 1rem;
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
   }
 }
 
+.trayEmpty {
+  padding: 8px 8px;
+  margin: 0;
+}
+
+.entrySource {
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+}
+
 .page {
-  width: min(100%, 55rem);
+  width: min(100%, 66rem);
+  min-width: 0;
   min-height: 0;
   padding: clamp(0.75rem, 3vw, 2rem);
   margin: 0 auto;
   overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.hero {
+  @include mixins.panel-surface;
+  position: relative;
+  display: flex;
+  min-height: 8rem;
+  align-items: center;
+  gap: var(--space-4);
+  padding: clamp(1rem, 3vw, 2rem);
+  margin-block-end: var(--space-4);
+  overflow: hidden;
+  background: linear-gradient(110deg, var(--color-surface), var(--color-primary-soft));
+  color: var(--color-heading);
 
   h1 {
-    margin: 0.5rem 0 1rem;
-    color: var(--color-heading);
+    margin: 0;
+    font-size: clamp(1.45rem, 3.4vw, 2.15rem);
+    line-height: 1.12;
+  }
+
+  p {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-secondary);
+  }
+}
+
+.heroCopy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.illustration {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(45%, 22rem);
+  color: var(--color-primary);
+  pointer-events: none;
+
+  svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  svg > g:first-child {
+    opacity: 0.23;
   }
 }
 
 .list {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
+[data-event="activated"],
+[data-event="reactivated"] {
+  --event-ink: #216761;
+  --event-surface: var(--color-primary-soft);
+  --forecast-chance-fill: var(--color-primary);
+}
+
+[data-event="withdrawn"] {
+  --event-ink: #8d3939;
+  --event-surface: var(--color-danger-soft);
+  --forecast-chance-fill: var(--color-danger);
+}
+
+[data-event="probability_changed"] {
+  --event-ink: #245c72;
+  --event-surface: #e9f4f8;
+  --forecast-chance-fill: var(--color-accent-sky);
+}
+
 .entry {
+  @include mixins.panel-surface;
   display: grid;
-  gap: 0.2rem;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-inline-start: 0.22rem solid var(--color-primary);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  height: 100%;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
   color: var(--color-heading);
-  font-size: 0.86rem;
   text-decoration: none;
+
+  &[data-active="false"] {
+    border-style: dashed;
+    background: var(--color-surface-subtle);
+  }
 
   &:hover,
   &:focus-visible {
     border-color: var(--color-primary);
-    background: var(--color-primary-soft);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
   }
 }
 
-.inactive {
-  border-inline-start-color: var(--color-border-strong);
-  background: var(--color-surface-subtle);
+.entryHeader,
+.entryFooter,
+.panelHeading,
+.readingLabel {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.metrics,
-.state {
+.entryHeader {
+  color: var(--event-ink, var(--color-heading));
+  font-size: 0.9rem;
+}
+
+.eventMark,
+.trayIcon {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--event-surface, var(--color-primary-soft));
+  color: var(--event-ink, var(--color-primary));
+}
+
+.eventMark,
+.chevron,
+.trayIcon,
+.backLink,
+.sourceLabel {
+  svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+  }
+}
+
+.chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.location {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-size: 0.9rem;
+
+  time {
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+  }
+}
+
+.reading {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.readingLabel {
+  flex-wrap: wrap;
+  align-items: baseline;
   color: var(--color-text-secondary);
+  font-size: 0.8rem;
+
+  strong {
+    color: var(--event-ink, var(--color-primary));
+    font-size: 1.65rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+}
+
+.entryFooter {
+  justify-content: space-between;
+  padding-block-start: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.state,
+.horizon {
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tray .list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.tray .entry {
+  gap: var(--space-2);
+  padding: var(--space-3);
+
+  .readingLabel strong {
+    font-size: 1.25rem;
+  }
 }
 
 .action {
@@ -122,30 +322,197 @@
   color: var(--color-primary);
 }
 
-.detail {
-  padding: clamp(0.75rem, 3vw, 1.5rem);
-  margin-block-end: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+.backLink {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
 
-  h2 {
-    margin: 0 0 0.5rem;
+.eventHero {
+  align-items: flex-start;
+  background: linear-gradient(
+    110deg,
+    var(--event-surface, var(--color-primary-soft)),
+    var(--color-surface)
+  );
+
+  .eventMark {
+    width: clamp(2.15rem, 5vw, 3.1rem);
+    height: clamp(2.15rem, 5vw, 3.1rem);
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+
+    svg {
+      width: 56%;
+      height: 56%;
+    }
+  }
+
+  .detailLocation {
+    margin: 0 0 var(--space-2);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .state {
+    display: inline-block;
+    margin-block-start: var(--space-3);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
   }
 }
 
-.evidence {
+.detail,
+.summaryCards {
   display: grid;
-  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
-  gap: 0.4rem var(--space-3);
+  gap: var(--space-3);
+}
+
+.summaryCards {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+.panel {
+  @include mixins.panel-surface;
+  min-width: 0;
+  padding: clamp(0.85rem, 2.5vw, 1.5rem);
+
+  h2 {
+    margin: 0;
+    color: var(--color-heading);
+    font-size: 1rem;
+  }
+}
+
+.panelHeading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-block-end: var(--space-4);
+}
+
+.chancePanel .readingLabel strong {
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+}
+
+.previousReading {
+  --event-ink: var(--color-text-secondary);
+  --forecast-chance-fill: var(--color-border-strong);
+
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--color-border);
+
+  .readingLabel strong {
+    font-size: 1.25rem;
+  }
+}
+
+.probabilityTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.probabilityConfidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+}
+
+.sourceLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+.timeline {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 0 0 var(--space-4);
+  margin: 0 0 0 var(--space-1);
+  border-inline-start: 2px solid var(--color-border);
+  list-style: none;
+
+  li {
+    position: relative;
+    display: grid;
+    gap: var(--space-1);
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+
+    &::before {
+      position: absolute;
+      inset: 0.38rem auto auto -1.32rem;
+      width: 0.5rem;
+      height: 0.5rem;
+      border: 2px solid var(--color-surface);
+      border-radius: 50%;
+      background: var(--color-primary);
+      box-shadow: 0 0 0 1px var(--color-primary);
+      content: "";
+    }
+  }
+
+  time {
+    color: var(--color-heading);
+    font-size: 0.92rem;
+    font-weight: 650;
+  }
+}
+
+.references {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  color: var(--color-heading);
+  font-size: 0.85rem;
   overflow-wrap: anywhere;
 
   dt {
     color: var(--color-text-secondary);
-    font-weight: 600;
+    font-size: 0.75rem;
   }
 
   dd {
-    margin: 0;
+    margin: var(--space-1) 0 0;
+  }
+}
+
+.identifiers {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+
+  summary {
+    cursor: pointer;
+  }
+}
+
+@include mixins.compact {
+  .list,
+  .summaryCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .illustration {
+    opacity: 0.65;
   }
 }

@@ -72,6 +72,19 @@ the shell exit code.
 
 Mock mode now provides synthetic alert events for both thresholds and all four event types, with active/inactive and read/unread states. Acknowledgment is in memory and resets on API restart.
 
+The watchlist and bell use event icons and forecast probability bars. The
+detail view places model confidence above the probability bar, alongside
+the cloudbase maximum and OD risk from the event's linked prediction.
+The two condition cards share the forecast detail component, styles, and
+metric evidence. Conditional LCL retains its separate label when present.
+The paired condition cards stretch to the height of the probability card on
+wide screens and flow below it on compact screens.
+The detail also shows the previous notified chance when applicable and the
+forecast timeline.
+All 324 TypeScript tests and 34 Chromium tests passed, including SQLite
+forecast linkage and the 390 px mock detail. The changes are in the working
+tree for review.
+
 ### API and dashboard
 
 The alert API uses separate controller, service and SQLite repository layers.

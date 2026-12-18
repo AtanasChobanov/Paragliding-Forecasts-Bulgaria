@@ -79,7 +79,16 @@ export class MockAlertRepository implements AlertRepository {
     return this.page(this.#items, query);
   }
   evaluation(id: number) {
-    return this.#items.find((item) => item.id === id);
+    const item = this.#items.find((item) => item.id === id);
+    if (!item) return undefined;
+    const details = { dataStatus: "mock", confidence: { level: "medium" } } as const;
+    return {
+      ...item,
+      forecastConditions: {
+        cloudbase: { ...details, kind: "estimated", valueMslM: 2200 + item.id * 100 },
+        overdevelopmentRisk: { ...details, value: item.id % 2 === 0 ? "medium" : "low" },
+      },
+    };
   }
   acknowledge(id: number) {
     const item = this.evaluation(id);

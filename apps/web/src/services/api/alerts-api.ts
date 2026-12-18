@@ -1,10 +1,10 @@
 import {
   alertAcknowledgmentSchema,
-  alertEvaluationSchema,
+  alertEvaluationDetailSchema,
   alertHistorySchema,
   unreadAlertsSchema,
   type AlertAcknowledgment,
-  type AlertEvaluation,
+  type AlertEvaluationDetail,
   type AlertHistory,
   type UnreadAlerts,
 } from "@paragliding-forecasts/contracts";
@@ -14,7 +14,7 @@ import type { ApiClient } from "./api-client.js";
 export interface AlertsApi {
   readonly unread: (signal: AbortSignal, cursor?: string) => Promise<UnreadAlerts>;
   readonly history: (signal: AbortSignal, cursor?: string) => Promise<AlertHistory>;
-  readonly evaluation: (id: number, signal: AbortSignal) => Promise<AlertEvaluation>;
+  readonly evaluation: (id: number, signal: AbortSignal) => Promise<AlertEvaluationDetail>;
   readonly acknowledge: (id: number) => Promise<AlertAcknowledgment>;
 }
 
@@ -42,7 +42,7 @@ export const createAlertsApi = (client: ApiClient): AlertsApi => ({
   evaluation: (id, signal) =>
     client.get({
       endpoint: `api/v1/alert-evaluations/${String(id)}`,
-      schema: alertEvaluationSchema,
+      schema: alertEvaluationDetailSchema,
       signal,
     }),
   acknowledge: (id) =>

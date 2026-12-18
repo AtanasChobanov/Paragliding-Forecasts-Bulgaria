@@ -1,6 +1,6 @@
 import {
   alertAcknowledgmentSchema,
-  alertEvaluationSchema,
+  alertEvaluationDetailSchema,
   alertHistorySchema,
   problemDetailsSchema,
   unreadAlertsSchema,
@@ -74,11 +74,15 @@ describe("owner watchlist HTTP routes", () => {
 
   it("reads historical provenance and previous probability in forecast order", async () => {
     const response = await request(server.app).get(`${history}/102`).expect(200);
-    expect(alertEvaluationSchema.parse(response.body)).toMatchObject({
+    expect(alertEvaluationDetailSchema.parse(response.body)).toMatchObject({
       site: { id: 1, slug: "sofia-vitosha-kominite" },
       targetDate: "2026-11-18",
       issueDate: "2026-11-17",
       probability: 0.5,
+      forecastConditions: {
+        cloudbase: { kind: "estimated", valueMslM: 2200, confidence: { level: "low" } },
+        overdevelopmentRisk: { value: "high", confidence: { level: "low" } },
+      },
       previousProbability: 0.75,
       dataStatus: "baseline",
       confidence: { level: "low" },
@@ -110,7 +114,7 @@ describe("owner watchlist HTTP routes", () => {
       items: [{ id: 102 }],
     });
     const inactive = await request(server.app).get(`${history}/101`).expect(200);
-    expect(alertEvaluationSchema.parse(inactive.body).notification?.acknowledged).toBe(false);
+    expect(alertEvaluationDetailSchema.parse(inactive.body).notification?.acknowledged).toBe(false);
   });
 
   it("restricts preflight, origin, content and notification IDs", async () => {

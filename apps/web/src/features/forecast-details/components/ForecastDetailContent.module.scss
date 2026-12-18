@@ -946,3 +946,19 @@
 .metricInformation > p + section {
   margin-top: 0.7rem;
 }
+
+.standaloneConditions {
+  --detail-caption: clamp(0.62rem, min(0.85vw, 1.5vh), 0.8rem);
+
+  grid-template-rows: auto;
+  align-self: stretch;
+
+  .outputGrid {
+    height: 100%;
+    background: var(--color-surface);
+  }
+
+  .outputMetric {
+    align-self: stretch;
+  }
+}

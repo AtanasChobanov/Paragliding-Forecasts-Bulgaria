@@ -199,6 +199,44 @@ const OutputMetric = ({
   </article>
 );
 
+export const ForecastConditionCards = ({
+  conditions,
+  cloudbaseInformation,
+  standalone = false,
+}: {
+  readonly conditions: Pick<DashboardForecastOutputs, "cloudbase" | "overdevelopmentRisk">;
+  readonly cloudbaseInformation?: ReactNode;
+  readonly standalone?: boolean;
+}) => {
+  const { cloudbase, overdevelopmentRisk } = conditions;
+  const cloud = presentCloudbase(cloudbase);
+  const cards = (
+    <div className={styles.outputGrid}>
+      <OutputMetric
+        icon={<CloudbaseIcon />}
+        label={cloud.label}
+        metric={cloudbase}
+        value={`${cloud.value}${cloud.unit ? ` ${cloud.unit}` : ""}`}
+        information={cloudbaseInformation}
+      />
+      <OutputMetric
+        icon={<OverdevelopmentIcon />}
+        label="OD risk"
+        metric={overdevelopmentRisk}
+        value={
+          overdevelopmentRisk.value === null ? "Unavailable" : formatRisk(overdevelopmentRisk.value)
+        }
+      />
+    </div>
+  );
+
+  return standalone ? (
+    <div className={[styles.summaryMetrics, styles.standaloneConditions].join(" ")}>{cards}</div>
+  ) : (
+    cards
+  );
+};
+
 export const ForecastDetailSummary = ({
   forecast,
   siteName,
@@ -208,7 +246,6 @@ export const ForecastDetailSummary = ({
 }) => {
   const { outputs } = forecast;
   const chance100 = outputs.chance100KmPct;
-  const cloud = presentCloudbase(outputs.cloudbase);
   const chosen = forecast.cloudbaseHours.find(
     (hour) => hour.validAtUtc === defaultCloudbaseHour(forecast),
   );
@@ -285,49 +322,32 @@ export const ForecastDetailSummary = ({
             </article>
           ))}
         </div>
-        <div className={styles.outputGrid}>
-          <OutputMetric
-            icon={<CloudbaseIcon />}
-            label={cloud.label}
-            metric={outputs.cloudbase}
-            value={`${cloud.value}${cloud.unit ? ` ${cloud.unit}` : ""}`}
-            information={
-              <>
-                {"valueMslM" in outputs.cloudbase ? (
-                  <div className={styles.metricInformation}>
-                    <section>
-                      <h4>Height above terrain</h4>
-                      <dl className={styles.heightDefinitions}>
-                        <dt>Site AGL</dt>
-                        <dd>
-                          {chosen?.heightSiteAglM == null
-                            ? "Unavailable"
-                            : `${formatInteger(chosen.heightSiteAglM)} m`}
-                        </dd>
-                        <dt>Model AGL</dt>
-                        <dd>
-                          {chosen?.heightModelAglM == null
-                            ? "Unavailable"
-                            : `${formatInteger(chosen.heightModelAglM)} m`}
-                        </dd>
-                      </dl>
-                    </section>
-                  </div>
-                ) : null}
-              </>
-            }
-          />
-          <OutputMetric
-            icon={<OverdevelopmentIcon />}
-            label="OD risk"
-            metric={outputs.overdevelopmentRisk}
-            value={
-              outputs.overdevelopmentRisk.value === null
-                ? "Unavailable"
-                : formatRisk(outputs.overdevelopmentRisk.value)
-            }
-          />
-        </div>
+        <ForecastConditionCards
+          conditions={outputs}
+          cloudbaseInformation={
+            "valueMslM" in outputs.cloudbase ? (
+              <div className={styles.metricInformation}>
+                <section>
+                  <h4>Height above terrain</h4>
+                  <dl className={styles.heightDefinitions}>
+                    <dt>Site AGL</dt>
+                    <dd>
+                      {chosen?.heightSiteAglM == null
+                        ? "Unavailable"
+                        : `${formatInteger(chosen.heightSiteAglM)} m`}
+                    </dd>
+                    <dt>Model AGL</dt>
+                    <dd>
+                      {chosen?.heightModelAglM == null
+                        ? "Unavailable"
+                        : `${formatInteger(chosen.heightModelAglM)} m`}
+                    </dd>
+                  </dl>
+                </section>
+              </div>
+            ) : null
+          }
+        />
       </div>
     </section>
   );

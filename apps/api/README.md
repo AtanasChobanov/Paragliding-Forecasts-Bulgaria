@@ -235,8 +235,8 @@ watchlist routes rely on that access boundary and have no login flow.
 - `GET /api/v1/alerts` returns only active unread `daily_watchlist` entries
   and their unpaginated count.
 - `GET /api/v1/alert-evaluations` includes active and inactive history.
-- `GET /api/v1/alert-evaluations/:id` returns the exact forecast lineage and
-  probabilities on a 0–1 scale.
+- `GET /api/v1/alert-evaluations/:id` returns the exact forecast lineage,
+  cloudbase or conditional LCL, OD risk, and probabilities on a 0–1 scale.
 - `PATCH /api/v1/alerts/:id/acknowledgment` accepts `{"acknowledged":true}`.
   The trusted browser origin is `CORS_ORIGIN`. Repeated acknowledgment is
   successful. The isolated writer waits up to one second on SQLite contention

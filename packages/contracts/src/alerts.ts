@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { dashboardConditionsSchema } from "./dashboard-forecasts.js";
 import { confidenceLevelSchema } from "./data-status.js";
 import { forecastDateSchema } from "./forecast.js";
 import { siteIdSchema, siteSlugSchema } from "./sites.js";
@@ -77,6 +78,10 @@ export const alertEvaluationSchema = z
     },
   );
 
+export const alertEvaluationDetailSchema = alertEvaluationSchema.safeExtend({
+  forecastConditions: dashboardConditionsSchema,
+});
+
 const pageFields = {
   items: z.array(alertEvaluationSchema).max(50),
   nextCursor: alertCursorSchema.nullable(),
@@ -105,6 +110,7 @@ export const alertAcknowledgmentBodySchema = z.strictObject({ acknowledged: z.li
 export const alertAcknowledgmentSchema = alertAcknowledgmentBodySchema.extend({ id: idSchema });
 
 export type AlertPageQuery = z.infer<typeof alertPageQuerySchema>;
+export type AlertEvaluationDetail = z.infer<typeof alertEvaluationDetailSchema>;
 export type AlertEvaluation = z.infer<typeof alertEvaluationSchema>;
 export type AlertHistory = z.infer<typeof alertHistorySchema>;
 export type UnreadAlerts = z.infer<typeof unreadAlertsSchema>;

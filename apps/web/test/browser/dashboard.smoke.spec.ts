@@ -55,6 +55,40 @@ test("shows example alert events in mock mode", async ({ page }) => {
     "Active · Read",
   ])
     await expect(main).toContainText(label);
+
+  await expect(main.getByRole("progressbar")).toHaveCount(8);
+  await main.getByRole("link", { name: /100\+ km · Chance changed/u }).click();
+  const chance = main.getByRole("region", { name: "100+ km chance" });
+  const cloudbase = main.getByRole("article", { name: "Cloudbase", exact: true });
+  const risk = main.getByRole("article", { name: "OD risk", exact: true });
+  await expect
+    .poll(async () => {
+      const [chanceBox, cloudbaseBox, riskBox] = await Promise.all([
+        chance.boundingBox(),
+        cloudbase.boundingBox(),
+        risk.boundingBox(),
+      ]);
+      return (
+        chanceBox &&
+        cloudbaseBox &&
+        riskBox &&
+        Math.abs(chanceBox.height - cloudbaseBox.height) <= 3 &&
+        Math.abs(chanceBox.height - riskBox.height) <= 3
+      );
+    })
+    .toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(main.getByRole("heading", { name: "100+ km · Chance changed" })).toBeVisible();
+  await expect(main.getByText("58%", { exact: true })).toBeVisible();
+  await expect(main.getByText("45%", { exact: true })).toBeVisible();
+  await expect(main.getByRole("progressbar")).toHaveCount(2);
+  await expect(main.getByRole("article", { name: "Cloudbase", exact: true })).toContainText(
+    "2,900 m MSL",
+  );
+  await expect(main.getByRole("article", { name: "OD risk", exact: true })).toContainText("Low");
+  await expect
+    .poll(() => main.evaluate((element) => element.scrollWidth <= element.clientWidth))
+    .toBe(true);
 });
 
 test("opens the detailed forecast from the dashboard and returns with the selection", async ({

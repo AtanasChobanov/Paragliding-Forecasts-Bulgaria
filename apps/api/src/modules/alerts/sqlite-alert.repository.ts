@@ -3,6 +3,10 @@ import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 
 import { AppError } from "../../http/errors/app-error.js";
 import type { AlertRepository } from "./alert.repository.js";
+import {
+  metricSql,
+  readPublishedForecastConditions,
+} from "../forecasts/sqlite-forecast.repository.js";
 import { toForecastDate } from "../forecasts/forecast-date.js";
 
 const events = `
@@ -127,7 +131,22 @@ export class SqliteAlertRepository implements AlertRepository {
     this.#history = sqlite.prepare(`${events}${projection}
       WHERE ? IS NULL OR (event.created_at_utc, event.id) < (?, ?)
       ORDER BY event.created_at_utc DESC, event.id DESC LIMIT ?`);
-    this.#evaluation = sqlite.prepare(`${events}${projection} WHERE event.id = ?`);
+    this.#evaluation = sqlite.prepare(`${events},
+      selected_event AS (${projection} WHERE event.id = ?)
+      SELECT selected_event.*, prediction.cloudbase_summary_state AS cloudbaseState,
+             prediction.overdevelopment_risk AS risk, prediction.overdevelopment_score AS score,
+             cloud.estimated_cloudbase_msl_m AS height, cloud.regime AS hourRegime,
+             (SELECT json_group_object(metric.metric_code, ${metricSql})
+              FROM prediction_metric_details AS metric
+              WHERE metric.prediction_id = prediction.id
+                AND metric.metric_code IN ('cloudbase', 'overdevelopment')) AS conditionMetrics
+      FROM selected_event
+      JOIN predictions AS prediction ON prediction.id = selected_event.prediction_id
+      LEFT JOIN prediction_cloudbase_hours AS cloud ON cloud.prediction_id = prediction.id
+        AND cloud.valid_at_utc = CASE prediction.cloudbase_summary_state
+          WHEN 'cloudbase_available' THEN prediction.cloudbase_max_at_utc
+          WHEN 'potential_base_available' THEN prediction.conditional_lcl_max_at_utc
+        END`);
   }
 
   unread({ cursor, limit }: AlertPageQuery) {
@@ -153,7 +172,14 @@ export class SqliteAlertRepository implements AlertRepository {
 
   evaluation(id: number) {
     const row = this.#evaluation.get(id);
-    return row === undefined ? undefined : mapEvaluation(row);
+    if (row === undefined) return undefined;
+    return {
+      ...mapEvaluation(row),
+      forecastConditions: readPublishedForecastConditions(
+        row,
+        JSON.parse(String(row.conditionMetrics)),
+      ),
+    };
   }
 }
 

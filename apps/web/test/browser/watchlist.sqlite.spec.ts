@@ -35,7 +35,13 @@ test("opens unread alerts by keyboard and persists just the selected acknowledgm
   await expect(page.getByRole("heading", { name: "200+ km · Signal activated" })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("NOAA GFS");
   await expect(page.getByRole("main")).toContainText("25%");
-  await expect(page.getByRole("main")).toContainText("High confidence");
+  await expect(page.getByRole("article", { name: "Cloudbase", exact: true })).toContainText(
+    "2,200 m MSL",
+  );
+  await expect(page.getByRole("article", { name: "OD risk", exact: true })).toContainText("High");
+  await expect(
+    page.getByRole("group", { name: "Model confidence. High confidence" }),
+  ).toBeVisible();
   await expect(bell).toHaveAccessibleName("Notifications, 2 unread");
   const retry = page.getByRole("button", { name: "Retry acknowledgment" });
   await expect(retry).toBeVisible();

@@ -1,7 +1,7 @@
 import {
   alertAcknowledgmentBodySchema,
   alertAcknowledgmentSchema,
-  alertEvaluationSchema,
+  alertEvaluationDetailSchema,
   alertHistorySchema,
   alertIdParamsSchema,
   alertPageQuerySchema,
@@ -47,7 +47,7 @@ export class AlertController {
     const evaluation = this.service.evaluation(id);
     response
       .set("Cache-Control", "no-store")
-      .json(parseResponse(alertEvaluationSchema, evaluation));
+      .json(parseResponse(alertEvaluationDetailSchema, evaluation));
   };
   checkOrigin: RequestHandler = (request, _response, next) => {
     const origin = request.get("Origin");
