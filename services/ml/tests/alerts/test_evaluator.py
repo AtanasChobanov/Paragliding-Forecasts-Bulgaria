@@ -138,6 +138,27 @@ def test_missing_metric_and_reaching_target_do_not_withdraw(alert_db):
     assert evaluate(alert_db, last_issue, last).events == {"withdrawn": 1}
 
 
+@pytest.mark.parametrize("seconds_from_midnight", [-1, 0], ids=["previous-day", "target-day"])
+def test_d1_watchlist_at_sofia_calendar_boundary(alert_db, seconds_from_midnight):
+    issue = date(2026, 7, 31)
+    target = issue + timedelta(days=1)
+    publication, prediction = alert_db.publish(issue, target, 0.40, 0.15)
+    now = datetime.combine(target, time.min, SOFIA) + timedelta(seconds=seconds_from_midnight)
+
+    result = evaluate(alert_db, issue, publication, clock=lambda: now)
+
+    if seconds_from_midnight < 0:
+        assert result.events == {"activated": 2}
+        assert alert_db.notifications() == [
+            (prediction, 100, "activated", 1, 0),
+            (prediction, 200, "activated", 1, 0),
+        ]
+    else:
+        assert result.skips == {"target_date_reached": 2}
+        assert not result.events
+        assert alert_db.notifications() == []
+
+
 def test_whole_forecast_selection_excludes_older_model_and_nonoperational_rows(alert_db):
     older, _ = alert_db.publish(ISSUE, TARGET, 0.55, 0.25)
     _, latest = alert_db.publish(ISSUE, TARGET, 0.55, 0.25, omit_metric="p100")
