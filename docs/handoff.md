@@ -1,5 +1,31 @@
 # Project handoff
 
+## T-031 alert regression tests
+
+Branch `codex/T-031-alert-tests` adds tests for Sofia delivery timing,
+threshold transitions, and duplicate prevention. Commit `6405919` covers
+all three horizons before, at, and after 20:00 in winter and summer, plus
+the D+1 calendar boundary. Commit `e4fa6c3` covers cumulative changes for
+both thresholds, recovery after missing metric metadata, retries and model
+switches, and isolation by site, target date, and threshold. The evaluator
+still reports missed deadlines. The tests use synthetic predictions and
+migrated temporary SQLite databases.
+
+The focused command below passed 42 tests. Ruff lint and format checks,
+the offline uv lock check, `repo:check`, `db:check`, and `git diff --check`
+passed. `npm test` passed 324 tests and the scoped Chromium SQLite watchlist
+run passed two tests with local test sockets available.
+
+```bash
+uv run --project services/ml --locked pytest services/ml/tests/alerts services/ml/tests/test_forecast_schedule.py -q
+```
+
+The full Python suite stopped at `test_concurrent_atomic_backtest_publication_and_failure_leave_no_partial_bundle`
+after 683 passes. On macOS, one of the concurrent T-026 backtest writers
+failed at `staging.rename(directory)` with `OSError: [Errno 66] Directory
+not empty`. The same failure was previously reproduced before T-028, as
+recorded below. `T-031` remains `To Do` pending review of that blocker.
+
 ## T-030 alert deduplication review
 
 The review considered retries, concurrent evaluation, new forecasts and model
