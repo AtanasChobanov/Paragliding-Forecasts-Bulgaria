@@ -20,11 +20,17 @@ run passed two tests with local test sockets available.
 uv run --project services/ml --locked pytest services/ml/tests/alerts services/ml/tests/test_forecast_schedule.py -q
 ```
 
-The full Python suite stopped at `test_concurrent_atomic_backtest_publication_and_failure_leave_no_partial_bundle`
-after 683 passes. On macOS, one of the concurrent T-026 backtest writers
-failed at `staging.rename(directory)` with `OSError: [Errno 66] Directory
-not empty`. The same failure was previously reproduced before T-028, as
-recorded below. `T-031` remains `To Do` pending review of that blocker.
+Commit `5018d83` resolves the T-026 publication race that blocked full-suite
+validation on macOS. The losing writer now verifies and reuses the already
+published bundle after `ENOTEMPTY`, as it did after `EEXIST`. Other rename
+errors still propagate. The concurrent publication test passed with its
+original assertions, and the full Python suite passed all 819 tests with
+local migration sockets available. Ruff and `repo:check` passed after the
+fix. T-031 is in `Review`.
+
+```bash
+uv run --project services/ml --locked --no-sync pytest services/ml/tests -q --tb=short
+```
 
 ## T-030 alert deduplication review
 
