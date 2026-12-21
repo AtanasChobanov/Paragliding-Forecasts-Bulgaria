@@ -7,6 +7,7 @@ import platform
 import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
+from errno import EEXIST, ENOTEMPTY
 from importlib.metadata import version
 from importlib.resources import files as resource_files
 from pathlib import Path
@@ -131,7 +132,9 @@ def publish_bundle(
             validate_payload(staged_payloads)
             try:
                 staging.rename(directory)
-            except FileExistsError:
+            except OSError as error:
+                if error.errno not in (EEXIST, ENOTEMPTY):
+                    raise
                 verify_existing()
                 reused = True
     return {

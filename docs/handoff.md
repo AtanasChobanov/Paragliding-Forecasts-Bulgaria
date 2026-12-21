@@ -1,5 +1,107 @@
 # Project handoff
 
+## T-031 alert regression tests
+
+Branch `codex/T-031-alert-tests` adds tests for Sofia delivery timing,
+threshold transitions, and duplicate prevention. Commit `6405919` covers
+all three horizons before, at, and after 20:00 in winter and summer, plus
+the D+1 calendar boundary. Commit `e4fa6c3` covers cumulative changes for
+both thresholds, recovery after missing metric metadata, retries and model
+switches, and isolation by site, target date, and threshold. The evaluator
+still reports missed deadlines. The tests use synthetic predictions and
+migrated temporary SQLite databases.
+
+The focused command below passed 42 tests. Ruff lint and format checks,
+the offline uv lock check, `repo:check`, `db:check`, and `git diff --check`
+passed. `npm test` passed 324 tests and the scoped Chromium SQLite watchlist
+run passed two tests with local test sockets available.
+
+```bash
+uv run --project services/ml --locked pytest services/ml/tests/alerts services/ml/tests/test_forecast_schedule.py -q
+```
+
+Commit `5018d83` resolves the T-026 publication race that blocked full-suite
+validation on macOS. The losing writer now verifies and reuses the already
+published bundle after `ENOTEMPTY`, as it did after `EEXIST`. Other rename
+errors still propagate. The concurrent publication test passed with its
+original assertions, and the full Python suite passed all 819 tests with
+local migration sockets available. Ruff and `repo:check` passed after the
+fix. T-031 is in `Review`.
+
+```bash
+uv run --project services/ml --locked --no-sync pytest services/ml/tests -q --tb=short
+```
+
+## T-030 alert deduplication review
+
+The review considered retries, concurrent evaluation, new forecasts and model
+changes. Existing code prevents duplicate warnings for the same site, date and
+threshold when the probability has not changed significantly. A significant
+change is the agreed explicit refresh. An unusual manual switch to an older
+model publication can replay changes after a newer forecast produced no event.
+The normal daily retry reuses its publication. The 16 Python alert tests, two
+database migration tests and six alert API tests passed.
+
+## T-029 timing review
+
+The verification summary is in [T-029-alert-timing-verification.md](T-029-alert-timing-verification.md).
+The ticket is in Review pending owner acceptance of the evidence and its
+operational limitations.
+
+T-029 checks the previous Sofia calendar day and DEC-065's 20:00 delivery
+deadline. The documented automatic `forecast-publish` workflow checks the
+current 06Z from 13:00 and polls unfinished horizons every 15 minutes through
+16:00 Europe/Sofia. A complete horizon starts processing immediately. At the
+cutoff a missing current-issue horizon stays missing. The existing prior-issue
+forecast can still cover an overlapping target date. Alert evaluation runs
+after the forecast jobs finish, including partial publication. A morning run
+can exit before the 13:00 checks, so the daily invocation must cover that slot.
+The owner asked to measure normal processing even if no watchlist event
+qualifies and dropped the proposed separate test for an above-threshold alert.
+
+Availability uses the latest S3 Last-Modified across the eleven GRIB and
+eleven `.idx` objects per horizon. The local scan reviewed 1,093 matching
+SQLite horizons and hash-checked their request plans, plus 42 nonoverlapping
+horizons from the 2026 metadata survey. The latest retained horizon was D+3
+of 2022-09-21 at 15:19:19 Sofia. A fresh NOAA listing confirmed all three
+horizons for that issue and the 2026-12-18 issue:
+
+| GFS 06Z issue | D+1 ready | D+2 ready | D+3 ready | First scheduled check with all three ready |
+| --- | --- | --- | --- | --- |
+| 2022-09-21 | 15:08:26 | 15:14:40 | 15:19:19 | 15:30 |
+| 2026-12-18 | 11:53:28 | 11:45:50 | 12:06:12 | 13:00 |
+
+All times are Europe/Sofia. Among issues with three already recorded local
+horizons, the latest readiness was 2025-06-20 at 13:53:55. The 2022 issue
+enters that comparison once the live NOAA listing supplies D+1 and D+2.
+The sampled historical cohort does not cover every date or estimate the rate
+of late sources. The inputs and results are local under
+`data/local/t029-rehearsal/` and `data/local/t029-noaa-*-06z-metadata.xml`.
+
+The dated rehearsal used an isolated migrated SQLite database, the frozen XC
+model, live NOAA inputs and no checkpoints on startup. A local wrapper set the
+issue clock to the first poll with all three horizons ready and advanced it at
+wall-clock speed. This measures the real download and processing time while
+reconstructing the issue-day completion time. It omits earlier unsuccessful
+inventory checks and any prior-issue fallback jobs.
+
+| GFS 06Z issue | Start on issue clock | Measured seconds | D+1 publication | D+2 publication | D+3 publication | Alert evaluation complete | Margin to 20:00 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2022-09-21 | 15:30 | 916.624 | 15:45:13 | 15:45:13 | 15:45:16 | 15:45:16 | 4:14:44 |
+| 2026-12-18 | 13:00 | 953.526 | 13:15:42 | 13:15:53 | 13:15:29 | 13:15:53 | 6:44:07 |
+
+Both commands returned 0, published all three horizons without checkpoint
+reuse, evaluated 42 criteria with no skips and recorded zero notifications.
+Each isolated SQLite database confirmed seven predictions and 77 cloudbase
+hours per horizon. All per-hour readiness timestamps matched the NOAA listings.
+Each local issue directory contains `report.json`, `progress.log` and
+`exit-code.txt`. The local `check-results.py` rechecks SQLite, the reports and
+the source timestamps. No project code or backlog status changed.
+
+The initial review passed 27 Python alert and schedule tests, six alert API
+tests, and `repo:check`. Four disposable CLI cases passed in summer and winter.
+The on-time scheduled execution on the intended machine remains unverified.
+
 ## Current work — T-028
 
 The current branch is `feature/T-028-alert-watchlist-dashboard`. Implementation

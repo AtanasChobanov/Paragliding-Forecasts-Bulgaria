@@ -37,6 +37,7 @@ class AlertDatabase:
         purpose="operational_forecast",
         model_id=MODEL,
         omit_metric=None,
+        site_id=1,
     ):
         cycle = f"{issue}T06:00:00Z"
         stamp = utc_text(published or datetime.combine(issue, time(18), SOFIA))
@@ -71,8 +72,13 @@ class AlertDatabase:
             snapshot = db.execute(
                 """INSERT INTO weather_daily_feature_snapshots (
                        ingestion_run_id, point_footprint_id, neighbourhood_footprint_id, feature_contract_version
-                   ) VALUES (?, 1, 2, 'test/1')""",
-                (run,),
+                   ) SELECT ?, point.id, neighbourhood.id, 'test/1'
+                   FROM weather_sampling_footprints AS point
+                   JOIN weather_sampling_footprints AS neighbourhood
+                     ON neighbourhood.site_id = point.site_id AND neighbourhood.grid_id = point.grid_id
+                   WHERE point.site_id = ? AND point.purpose = 'point'
+                     AND neighbourhood.purpose = 'neighbourhood'""",
+                (run, site_id),
             ).lastrowid
             publication = db.execute(
                 """INSERT INTO prediction_runs (
@@ -124,6 +130,8 @@ def alert_db(tmp_path):
             INSERT INTO weather_sampling_footprints (id, site_id, grid_id, purpose, sampling_method,
                     sampling_method_version, radius_km) VALUES
                 (1, 1, 1, 'point', 'bilinear', 'test/1', NULL),
-                (2, 1, 1, 'neighbourhood', 'radius', 'test/1', 50);
+                (2, 1, 1, 'neighbourhood', 'radius', 'test/1', 50),
+                (3, 2, 1, 'point', 'bilinear', 'test/1', NULL),
+                (4, 2, 1, 'neighbourhood', 'radius', 'test/1', 50);
         """)
     return database

@@ -1,6 +1,6 @@
 import json
 from contextlib import closing
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -106,6 +106,56 @@ def test_current_issue_evaluates_after_schedule_under_its_lock(alert_db, publish
     assert report["alerts"]["elapsed_seconds"] == 120
     assert report["alerts"]["seconds_after_deadline"] == 60
     assert {row[0] for row in alert_db.notifications()} == set(output)
+
+
+@pytest.mark.parametrize(
+    ("issue", "deadline_utc_hour"),
+    [(date(2026, 12, 14), 18), (date(2026, 7, 14), 17)],
+    ids=["winter", "summer"],
+)
+@pytest.mark.parametrize("seconds_from_deadline", [-1, 0, 1], ids=["before", "at", "after"])
+def test_watchlist_records_and_reports_sofia_delivery_time(
+    alert_db, publish_cli, issue, deadline_utc_hour, seconds_from_deadline
+):
+    scheduler, invoke = publish_cli
+    deadline = datetime.combine(issue, time(deadline_utc_hour), UTC)
+    delivered = deadline + timedelta(seconds=seconds_from_deadline)
+    scheduler.now = delivered.astimezone(SOFIA)
+    assert scheduler.now.date() == issue
+
+    expected = []
+    for days in (1, 2, 3):
+        target = issue + timedelta(days=days)
+        publication, prediction = alert_db.publish(issue, target, 0.40, 0.15)
+        scheduler.jobs.append(job(issue, days, publication))
+        expected.extend((prediction, threshold, target.isoformat()) for threshold in (100, 200))
+
+    status, report = invoke("--issue-date", issue.isoformat())
+    assert status == 0
+    alerts = report["alerts"]
+    assert alerts["status"] == "complete"
+    assert alerts["issue_local_date"] == issue.isoformat()
+    assert alerts["present_horizons"] == [1, 2, 3]
+    assert alerts["events_by_type"] == {"activated": 6}
+    assert alerts["recorded_evaluations"] == alerts["recorded_notifications"] == 6
+    assert alerts["deadline_at_utc"] == deadline.strftime("%Y-%m-%dT%H:%M:%SZ")
+    recorded_at = delivered.strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert alerts["finished_at_utc"] == recorded_at
+    assert alerts["seconds_after_deadline"] == max(0, seconds_from_deadline)
+
+    with closing(alert_db.connection()) as db:
+        rows = db.execute("""
+            SELECT event.prediction_id, event.threshold_km, ingestion.target_local_date,
+                   event.created_at_utc, notification.created_at_utc,
+                   event.active, notification.acknowledged
+            FROM alert_evaluations AS event
+            JOIN alerts AS notification ON notification.evaluation_id = event.id
+            JOIN predictions AS prediction ON prediction.id = event.prediction_id
+            JOIN prediction_runs AS publication ON publication.id = prediction.prediction_run_id
+            JOIN weather_ingestion_runs AS ingestion ON ingestion.id = publication.weather_ingestion_run_id
+            ORDER BY event.prediction_id, event.threshold_km
+            """).fetchall()
+    assert rows == [(*forecast, recorded_at, recorded_at, 1, 0) for forecast in expected]
 
 
 def test_partial_results_and_retry_include_current_reused_publications(alert_db, publish_cli):
