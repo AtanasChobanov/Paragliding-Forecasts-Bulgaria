@@ -390,6 +390,24 @@ describe("dashboard route URL orchestration", () => {
 });
 
 describe("dashboard request and presentation selection", () => {
+  it("opens the selected forecast metadata from the overview header", async () => {
+    installDashboardHandlers();
+    renderDashboardRoute("/?site=sopot&date=2026-07-18");
+
+    await screen.findByRole("link", { name: /^View detailed forecast$/u });
+    const overview = screen.getByRole("region", { name: "Forecast overview" });
+    const info = within(overview).getByRole("button", { name: "Forecast information" });
+    expect(overview.firstElementChild).toContainElement(info);
+    fireEvent.focus(info);
+
+    const popup = screen.getByRole("region", { name: "Forecast information for Sopot" });
+    expect(within(popup).getByText("Mock data")).toBeVisible();
+    expect(within(popup).getByText("source-sopot")).toBeVisible();
+    expect(within(popup).getByText("route-test-v1")).toBeVisible();
+    expect(within(popup).getByText(/17 Jul 2026.*23:00 EEST/)).toBeVisible();
+    expect(within(popup).queryByText("Synthetic demonstration value.")).not.toBeInTheDocument();
+  });
+
   it("derives Other Locations from the three catalog entries after the minimum ID", async () => {
     const requests = installDashboardHandlers();
     renderDashboardRoute("/?site=sopot&date=2026-07-18");

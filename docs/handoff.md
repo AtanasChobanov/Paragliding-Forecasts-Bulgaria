@@ -1,5 +1,30 @@
 # Project handoff
 
+## T-032 dashboard changes before the beta demo
+
+Branch `codex/T-032-dashboard-demo-polish` starts from `2f02765`. The three
+wide-layout dashboard rows use 45%, 30%, and 25% of the main grid's
+height after reserving the row gaps. The narrow layout keeps four stacked
+panels. Forecast Overview shares the detailed view's 100+ km probability card.
+The four remaining cards show 200+ km, 300+ km, cloudbase and OD risk in that
+order, each with its own confidence. Global forecast metadata moved to the
+overview header. The detailed forecast link is below the cards. The four
+overview values use a slightly smaller font on compact desktop layouts.
+Forecast and alert views share the chosen cloudbase and OD icons and a
+paraglider icon supplied by the owner from SVG Repo for all XC thresholds.
+The source and stated license are recorded beside the SVG. The forecast date selector uses a
+calendar icon and condition cards abbreviate confidence as “Conf.”.
+The flight icon uses a matching stroke to make its lines more prominent.
+The header uses the same icon with its own sized and colored mark style.
+The flight icon's viewBox includes space for its thickened outer stroke.
+
+Before the row proportion adjustment, all 152 web unit, component and
+integration tests passed. `build`,
+`typecheck`, `lint`, `format:check`, `repo:check`, and `git diff --check`
+passed. The build reported the existing Vite chunk-size warning. The owner
+requested to review the design directly, so visual review and Playwright
+execution are pending. The T-032 demo and acceptance are still open.
+
 ## T-031 alert regression tests
 
 Branch `codex/T-031-alert-tests` adds tests for Sofia delivery timing,

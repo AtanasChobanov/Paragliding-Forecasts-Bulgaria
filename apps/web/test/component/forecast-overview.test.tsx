@@ -37,12 +37,26 @@ const getMissingSummary = (): MissingSummary => {
 };
 
 describe("ForecastOverview", () => {
-  it("renders the selected site, five formatted metrics, mock provenance, and confidence", () => {
+  it("renders the 100+ km bar above four metrics with individual confidence", () => {
+    const summary = getAvailableSummary();
+    const outputs = {
+      ...summary.outputs,
+      chance300KmPct: {
+        value: 12,
+        dataStatus: "mock",
+        confidence: { level: "medium" },
+      },
+      overdevelopmentRisk: {
+        value: "medium",
+        dataStatus: "mock",
+        confidence: { level: "high" },
+      },
+    } satisfies DashboardForecastOutputs;
     renderWithRouter(
       <ForecastOverview
         forecastDate="2026-07-18"
         siteName="Sopot"
-        summary={getAvailableSummary()}
+        summary={{ ...summary, outputs }}
       />,
     );
 
@@ -50,34 +64,30 @@ describe("ForecastOverview", () => {
       screen.getByRole("heading", { level: 1, name: "Sopot · Saturday, 18 Jul" }),
     ).toBeVisible();
     expect(screen.queryByText("Mock data")).not.toBeInTheDocument();
+    const probability = screen.getByRole("article", { name: "100+ km" });
+    expect(within(probability).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "65");
+    expect(
+      within(probability).getByRole("group", { name: "P100 model confidence. Low confidence" }),
+    ).toBeVisible();
     const metrics = screen.getByRole("list", { name: "Forecast metrics" });
-    expect(within(metrics).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(metrics).getAllByText("Mock")).toHaveLength(5);
-    expect(metrics.querySelectorAll("svg")).toHaveLength(5);
+    expect(probability.nextElementSibling).toBe(metrics);
+    const cards = within(metrics).getAllByRole("listitem");
+    expect(cards.map((card) => within(card).getByRole("group").getAttribute("aria-label"))).toEqual(
+      [
+        "200+ km chance confidence. Low confidence",
+        "300+ km chance confidence. Medium confidence",
+        "Cloudbase confidence. Low confidence",
+        "OD risk confidence. High confidence",
+      ],
+    );
+    expect(within(metrics).getAllByText("Mock")).toHaveLength(4);
     expect(within(metrics).getByText("2,400")).toBeVisible();
     expect(within(metrics).getByText("m MSL")).toBeVisible();
-    expect(within(metrics).getByText("100+ km chance")).toBeVisible();
-    expect(within(metrics).getByText("200+ km chance")).toBeVisible();
-    expect(within(metrics).getByText("300+ km chance")).toBeVisible();
-    expect(within(metrics).getByText("Medium")).toBeVisible();
-    const info = screen.getByRole("button", { name: "Forecast information" });
+    const info = within(probability).getByRole("button", { name: "100+ km information" });
     fireEvent.focus(info);
-    const popup = screen.getByRole("region", { name: "Forecast information for Sopot" });
+    const popup = screen.getByRole("region", { name: "100+ km evidence" });
     expect(info).toHaveAttribute("aria-expanded", "true");
-    expect(within(popup).getByText("Mock data")).toBeVisible();
-    expect(screen.getByText("mock-v2")).toBeVisible();
-    expect(screen.getByText("t-003-t-005-mock-provider")).toBeVisible();
-    expect(screen.getByText(/17 Jul 2026.*23:00 EEST/)).toBeVisible();
-    expect(within(popup).queryByText("Synthetic demonstration value.")).not.toBeInTheDocument();
-    for (const label of [
-      "100+ km chance",
-      "200+ km chance",
-      "300+ km chance",
-      "Cloudbase",
-      "OD risk",
-    ]) {
-      expect(within(popup).queryByText(label)).not.toBeInTheDocument();
-    }
+    expect(within(popup).getByText("Synthetic demonstration value.")).toBeVisible();
     fireEvent.keyDown(info, { key: "Escape" });
     expect(info).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("link", { name: "View detailed forecast" })).toHaveAttribute(
@@ -104,19 +114,18 @@ describe("ForecastOverview", () => {
 
     const metrics = screen.getByRole("list", { name: "Forecast metrics" });
     expect(within(metrics).getByText("2,400")).toBeVisible();
-    expect(within(metrics).getAllByText("Unavailable")).toHaveLength(2);
+    const probability = screen.getByRole("article", { name: "100+ km" });
+    expect(within(probability).getByText("Baseline")).toBeVisible();
+    expect(within(metrics).getAllByText("Unavailable")).toHaveLength(3);
     expect(within(metrics).getByTitle(missingMetric.missingReason)).toHaveAttribute(
       "title",
       missingMetric.missingReason,
     );
-    const cards = within(metrics).getAllByRole("listitem");
-    for (const [index, card] of cards.entries()) {
-      const expected = ["Baseline", "Mock", "Unavailable", "Mock", "Mock"][index];
-      if (expected === undefined) {
-        throw new Error("Expected five metric cards.");
-      }
-      expect(within(card).getAllByText(expected).length).toBeGreaterThanOrEqual(1);
-    }
+    expect(
+      within(metrics).getByRole("group", {
+        name: "200+ km chance confidence. Confidence unavailable",
+      }),
+    ).toBeVisible();
     expect(within(metrics).queryByText("0")).not.toBeInTheDocument();
   });
 
@@ -143,8 +152,8 @@ describe("ForecastOverview", () => {
       />,
     );
 
-    expect(screen.getByText("Confidence unavailable")).toBeVisible();
-    expect(screen.getAllByText("Unavailable").length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByRole("group", { name: /Confidence unavailable/u })).toHaveLength(5);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
   });
 

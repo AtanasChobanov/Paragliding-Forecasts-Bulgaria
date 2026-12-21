@@ -171,14 +171,18 @@ site for the selected date.
 Dashboard percentages display up to two decimals, with `<0.01%` for tiny
 positive values and `0%` for a stored zero. Cloudbase and conditional LCL
 display whole metres MSL. Blue, Other cloud, Uncertain and Unavailable are
-separate states. The compact confidence meters refer to the 100+ km chance.
-A missing P100 leaves the other metrics visible and omits the chance bar.
+separate states. The overview uses the same 100+ km chance bar as the detail
+page. The 200+ km, 300+ km, cloudbase and OD risk cards show their own
+confidence. The comparison and date card confidence meters refer to the
+100+ km chance. A missing P100 leaves the other metrics visible and omits the
+chance bar.
 
-Hover over, focus or press the information button to inspect a card's issue
-metadata and each metric's status, confidence and limitations. Press to keep
-the panel open. Escape or an outside press dismisses it. SQLite shows the GFS
-cycle in UTC and the publication time in Sofia. Demo panels identify the
-mock provider and version.
+The information button in the overview header opens its issue metadata.
+The chance bar has a separate information button for its confidence and
+limitations. Hover over, focus or press an information button to open its
+panel. Press to keep the panel open. Escape or an outside press dismisses it.
+SQLite shows the GFS cycle in UTC and the publication time in Sofia. Demo
+panels identify the mock provider and version.
 
 ## Detailed forecast view
 

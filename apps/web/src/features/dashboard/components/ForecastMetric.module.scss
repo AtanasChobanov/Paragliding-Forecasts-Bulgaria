@@ -5,11 +5,10 @@
 
   display: grid;
   min-width: 0;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: 1fr auto 1fr auto;
   justify-items: center;
   align-items: center;
   gap: 0.25em;
-  padding: 0.15em min(0.5vw, var(--dashboard-gap));
   text-align: center;
 
   & + .metric {
@@ -17,10 +16,10 @@
   }
 }
 
-@media (min-width: 70rem) {
-  .metric {
-    padding-block: clamp(0.15em, calc(3dvh - 1rem), 0.65rem);
-  }
+.metricHeader,
+.valueRow,
+.label {
+  padding-inline: min(0.5vw, var(--dashboard-gap));
 }
 
 .metricHeader {
@@ -29,6 +28,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.2em;
+  align-self: end;
 
   > :last-child {
     max-width: 100%;
@@ -75,8 +75,32 @@
   overflow-wrap: anywhere;
 }
 
-.primary .value {
-  color: var(--color-primary);
+@media (min-width: 70rem) and (max-height: 52rem),
+  (min-width: 42.001rem) and (max-width: 69.999rem) {
+  .value {
+    font-size: calc(var(--dashboard-number) * 0.8);
+  }
+}
+
+.confidence {
+  --dashboard-caption: clamp(0.52rem, 0.8vw, 0.7rem);
+  --confidence-gap: 0.15rem;
+  --confidence-segments-gap: 0.1rem;
+  --confidence-segments-width: clamp(1rem, 2.75vw, 3rem);
+
+  min-width: 0;
+  justify-self: stretch;
+  padding: 0.2rem min(0.45vw, 0.3rem);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+}
+
+.metric:first-child .confidence {
+  border-bottom-left-radius: var(--radius-control);
+}
+
+.metric:last-child .confidence {
+  border-bottom-right-radius: var(--radius-control);
 }
 
 .label,
@@ -95,4 +119,8 @@
 .unavailable {
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
+}
+
+.label {
+  align-self: start;
 }

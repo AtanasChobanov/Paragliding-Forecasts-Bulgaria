@@ -3,17 +3,7 @@ import { NavLink } from "react-router-dom";
 import { AlertBell } from "../../features/alerts/Watchlist.js";
 import type { AlertsApi } from "../../services/api/alerts-api.js";
 import styles from "./AppHeader.module.scss";
-
-const CanopyMark = () => (
-  <svg aria-hidden="true" className={styles.mark} focusable="false" viewBox="0 0 64 64">
-    <path
-      d="M9 24C13 12 22 7 32 7s19 5 23 17c-6-3-12-3-17 2-4-5-8-5-12 0-5-5-11-5-17-2Z"
-      fill="currentColor"
-    />
-    <path d="m18 24 12 31m16-31L34 55M32 27v28" fill="none" stroke="currentColor" />
-    <circle cx="32" cy="25" r="3.5" fill="var(--color-surface)" />
-  </svg>
-);
+import { FlightIcon } from "../../features/dashboard/components/ForecastIcons.js";
 
 const BellMark = () => (
   <svg aria-hidden="true" className={styles.bell} focusable="false" viewBox="0 0 24 24">
@@ -25,7 +15,7 @@ const BellMark = () => (
 export const AppHeader = ({ alertsApi }: { readonly alertsApi?: AlertsApi | undefined } = {}) => (
   <header className={styles.header}>
     <div className={styles.brand} aria-label="XC Forecast">
-      <CanopyMark />
+      <FlightIcon className={styles.mark} />
       <span>XC Forecast</span>
     </div>
     <span aria-hidden="true" className={styles.divider} />

@@ -12,6 +12,7 @@ import { ConfidenceIndicator } from "./ConfidenceIndicator.js";
 import { DataStatusBadge } from "./DataStatusBadge.js";
 import { ForecastChanceProgress } from "./ForecastChanceProgress.js";
 import { ForecastInformation } from "./ForecastInformation.js";
+import { CloudbaseIcon, OverdevelopmentIcon } from "./ForecastIcons.js";
 import styles from "./LocationSummaryCard.module.scss";
 
 export interface LocationSummaryCardProps {
@@ -24,19 +25,6 @@ const PinIcon = () => (
   <svg aria-hidden="true" viewBox="0 0 24 24">
     <path d="M12 22s7-6.1 7-13A7 7 0 0 0 5 9c0 6.9 7 13 7 13Z" />
     <circle cx="12" cy="9" r="2.5" />
-  </svg>
-);
-
-const CloudIcon = () => (
-  <svg aria-hidden="true" viewBox="0 0 24 24">
-    <path d="M7.5 18.5h9.3a4.2 4.2 0 0 0 .5-8.4A6 6 0 0 0 6 9a4.8 4.8 0 0 0 1.5 9.5Z" />
-  </svg>
-);
-
-const ShieldIcon = () => (
-  <svg aria-hidden="true" viewBox="0 0 24 24">
-    <path d="M12 3 19 6v5c0 4.7-2.8 8.3-7 10-4.2-1.7-7-5.3-7-10V6l7-3Z" />
-    <path d="M12 8v6m-2-2 2 2 2-2" />
   </svg>
 );
 
@@ -116,7 +104,7 @@ export const LocationSummaryCard = ({ forecastDate, site, summary }: LocationSum
         <div>
           <dt className="visually-hidden">{cloud.label}</dt>
           <dd title={cloudbase.kind === "missing" ? cloudbase.missingReason : undefined}>
-            <CloudIcon />
+            <CloudbaseIcon />
             <span>
               {cloud.value}
               {cloud.unit === undefined ? "" : ` ${cloud.unit}`}
@@ -135,7 +123,7 @@ export const LocationSummaryCard = ({ forecastDate, site, summary }: LocationSum
                 : undefined
             }
           >
-            <ShieldIcon />
+            <OverdevelopmentIcon />
             {overdevelopmentRisk.value === null
               ? "Unavailable"
               : formatRisk(overdevelopmentRisk.value)}

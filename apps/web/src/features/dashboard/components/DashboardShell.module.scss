@@ -60,21 +60,13 @@
       "other location"
       "dates dates";
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    // Deduct each row's share of the two gaps from its percentage height.
     grid-template-rows:
-      minmax(0, 1.12fr)
-      minmax(0, 0.88fr)
-      22vh;
+      calc(45% - 0.9 * var(--layout-row-gap))
+      calc(30% - 0.6 * var(--layout-row-gap))
+      calc(25% - 0.5 * var(--layout-row-gap));
     column-gap: var(--layout-column-gap);
     row-gap: var(--layout-row-gap);
-  }
-}
-
-@media (min-width: 70rem) and (min-height: 60rem) {
-  .main {
-    grid-template-rows:
-      minmax(0, 1.24fr)
-      minmax(0, 0.76fr)
-      20vh;
   }
 }
 
@@ -83,11 +75,6 @@
     --dashboard-number: clamp(0.95rem, min(1.8vw, 3.35dvh), 1.65rem);
     --dashboard-gap: clamp(0.2rem, min(0.55vw, 0.73dvh), 0.55rem);
     --layout-panel-padding: clamp(0.35rem, min(0.85vw, 1.25dvh), 0.8rem);
-
-    grid-template-rows:
-      minmax(0, 1.05fr)
-      minmax(0, 0.95fr)
-      21vh;
   }
 }
 

@@ -19,10 +19,8 @@ import { DataStatusBadge } from "../../dashboard/components/DataStatusBadge.js";
 import { ForecastChanceProgress } from "../../dashboard/components/ForecastChanceProgress.js";
 import {
   CloudbaseIcon,
-  DistanceFlagIcon,
-  OpportunityIcon,
+  FlightIcon,
   OverdevelopmentIcon,
-  RouteIcon,
 } from "../../dashboard/components/ForecastIcons.js";
 import {
   ForecastInformation,
@@ -69,12 +67,8 @@ const metricIcon = (metric: string) =>
     <CloudbaseIcon />
   ) : metric === "overdevelopment" || metric === "od" ? (
     <OverdevelopmentIcon />
-  ) : metric === "p200" ? (
-    <RouteIcon />
-  ) : metric === "p300" ? (
-    <DistanceFlagIcon />
   ) : (
-    <OpportunityIcon />
+    <FlightIcon />
   );
 
 type Metric = DashboardForecastOutputs[keyof DashboardForecastOutputs];
@@ -193,7 +187,7 @@ const OutputMetric = ({
         shortUnavailable
         accessibleLabel={`${label} confidence`}
         confidence={p100Confidence(metric)}
-        label="Confidence"
+        label="Conf."
       />
     </div>
   </article>
@@ -237,6 +231,54 @@ export const ForecastConditionCards = ({
   );
 };
 
+export const ForecastProbabilityCard = ({
+  label,
+  metric,
+  icon,
+}: {
+  readonly label: string;
+  readonly metric: DashboardForecastOutputs["chance100KmPct"];
+  readonly icon: ReactNode;
+}) => (
+  <article aria-label={label} data-status={metric.dataStatus} className={styles.probabilityRow}>
+    <div className={styles.probabilityHeading}>
+      <strong>{metric.value === null ? "Unavailable" : formatChancePercent(metric.value)}</strong>
+      <span>{label} chance</span>
+    </div>
+    <div className={styles.probabilityEvidence}>
+      <div className={styles.probabilityMeta}>
+        <div className={styles.outputHeader}>
+          <span aria-hidden="true" className={styles.outputIcon}>
+            {icon}
+          </span>
+          <DataStatusBadge compact short status={metric.dataStatus} />
+        </div>
+        <InformationPopover
+          fitViewport
+          label={`${label} information`}
+          regionLabel={`${label} evidence`}
+        >
+          <MetricInformation metric={metric} label={label} />
+        </InformationPopover>
+      </div>
+      <div className={styles.probabilityConfidence}>
+        <span>Model confidence</span>
+        <ConfidenceIndicator
+          compact
+          adjacent
+          shortUnavailable
+          confidence={p100Confidence(metric)}
+          label={null}
+          accessibleLabel={`${label === "100+ km" ? "P100 model" : label} confidence`}
+        />
+      </div>
+    </div>
+    {metric.value !== null ? (
+      <ForecastChanceProgress label={`chance of ${label} or more`} value={metric.value} />
+    ) : null}
+  </article>
+);
+
 export const ForecastDetailSummary = ({
   forecast,
   siteName,
@@ -271,55 +313,12 @@ export const ForecastDetailSummary = ({
         <div className={styles.probabilities}>
           {(
             [
-              ["100+ km", chance100, <OpportunityIcon />],
-              ["200+ km", outputs.chance200KmPct, <RouteIcon />],
-              ["300+ km", outputs.chance300KmPct, <DistanceFlagIcon />],
+              ["100+ km", chance100, <FlightIcon />],
+              ["200+ km", outputs.chance200KmPct, <FlightIcon />],
+              ["300+ km", outputs.chance300KmPct, <FlightIcon />],
             ] as const
           ).map(([label, metric, icon]) => (
-            <article
-              aria-label={label}
-              data-status={metric.dataStatus}
-              className={styles.probabilityRow}
-              key={label}
-            >
-              <div className={styles.probabilityHeading}>
-                <strong>
-                  {metric.value === null ? "Unavailable" : formatChancePercent(metric.value)}
-                </strong>
-                <span>{label} chance</span>
-              </div>
-              <div className={styles.probabilityEvidence}>
-                <div className={styles.probabilityMeta}>
-                  <div className={styles.outputHeader}>
-                    <span aria-hidden="true" className={styles.outputIcon}>
-                      {icon}
-                    </span>
-                    <DataStatusBadge compact short status={metric.dataStatus} />
-                  </div>
-                  <InformationPopover
-                    fitViewport
-                    label={`${label} information`}
-                    regionLabel={`${label} evidence`}
-                  >
-                    <MetricInformation metric={metric} label={label} />
-                  </InformationPopover>
-                </div>
-                <div className={styles.probabilityConfidence}>
-                  <span>Model confidence</span>
-                  <ConfidenceIndicator
-                    compact
-                    adjacent
-                    shortUnavailable
-                    confidence={p100Confidence(metric)}
-                    label={null}
-                    accessibleLabel={`${label === "100+ km" ? "P100 model" : label} confidence`}
-                  />
-                </div>
-              </div>
-              {metric.value !== null ? (
-                <ForecastChanceProgress label={`chance of ${label} or more`} value={metric.value} />
-              ) : null}
-            </article>
+            <ForecastProbabilityCard icon={icon} key={label} label={label} metric={metric} />
           ))}
         </div>
         <ForecastConditionCards

@@ -22,8 +22,9 @@ and 200+ km signals. See [the backlog](docs/tasks.md) and
 Choose a location and one of five Sofia calendar dates. The dashboard shows
 100+/200+/300+ km chances, cloudbase or conditional LCL in metres MSL, and
 overdevelopment risk. Published predictions carry the `baseline` status with
-per-metric confidence and limitations. Use the information button on each card
-to inspect the source cycle, publication time, horizon and model versions.
+per-metric confidence and limitations. Use the information button in the
+overview header to inspect the source cycle, publication time, horizon and
+model versions.
 Dates without a publication are disabled. Reload the page to see newly
 published forecasts or update the five-day window after Sofia midnight.
 

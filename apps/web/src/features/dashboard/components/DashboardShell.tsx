@@ -12,6 +12,7 @@ export interface DashboardShellProps {
   readonly otherBusy?: boolean;
   readonly otherLocations: ReactNode;
   readonly overview: ReactNode;
+  readonly overviewAccessory?: ReactNode;
   readonly overviewBusy?: boolean;
 }
 
@@ -24,10 +25,12 @@ export const DashboardShell = ({
   otherBusy = false,
   otherLocations,
   overview,
+  overviewAccessory,
   overviewBusy = false,
 }: DashboardShellProps) => (
   <main aria-label="XC Forecast dashboard" className={styles.main} data-dashboard>
     <DashboardPanel
+      accessory={overviewAccessory}
       busy={overviewBusy}
       className={styles.overview}
       headingLevel={null}

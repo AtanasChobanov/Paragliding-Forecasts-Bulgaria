@@ -16,8 +16,8 @@ const expectDashboardForecast = async (page: Page): Promise<void> => {
   await expect(dates.getByRole("button")).toHaveCount(5);
 
   const metrics = page.getByRole("list", { name: "Forecast metrics" });
-  await expect(metrics.getByRole("listitem")).toHaveCount(5);
-  await expect(metrics.getByRole("listitem").filter({ hasText: "100+ km" })).toContainText(/\d+%/u);
+  await expect(metrics.getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByRole("article", { name: "100+ km", exact: true })).toContainText(/\d+%/u);
   await expect(metrics.getByRole("listitem").filter({ hasText: "Cloudbase" })).toContainText(
     /\d[\d,]*m MSL/u,
   );
