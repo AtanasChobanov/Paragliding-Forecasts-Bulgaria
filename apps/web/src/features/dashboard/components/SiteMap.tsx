@@ -32,6 +32,17 @@ const allSitesPadding = {
 } satisfies FitBoundsOptions;
 const selectedSitePadding = { padding: [28, 28] } satisfies FitBoundsOptions;
 
+const getAllSitesPadding = (height: number): FitBoundsOptions => {
+  if (height >= 96) return allSitesPadding;
+
+  // Keep the symbols above their anchors inside short maps and still leave room
+  // for the latitude range. Full label padding can exceed the frame height.
+  return {
+    paddingTopLeft: [38, Math.floor(height * 0.8)],
+    paddingBottomRight: [26, Math.floor(height * 0.1)],
+  };
+};
+
 const usePrefersReducedMotion = (): boolean => {
   const [reducedMotion, setReducedMotion] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -78,7 +89,7 @@ const MapViewportController = ({
       map.fitBounds(bounds, {
         animate: false,
         maxZoom: selectedOnly ? 10 : 8,
-        ...(selectedOnly ? selectedSitePadding : allSitesPadding),
+        ...(selectedOnly ? selectedSitePadding : getAllSitesPadding(map.getSize().y)),
       });
     };
     fit();
@@ -100,7 +111,7 @@ const MapViewportController = ({
     map.panInside([selectedSite.latitude, selectedSite.longitude], {
       animate: !reducedMotion,
       duration: reducedMotion ? 0 : 0.25,
-      ...allSitesPadding,
+      ...getAllSitesPadding(map.getSize().y),
     });
   }, [map, reducedMotion, selectedSite.latitude, selectedSite.longitude, viewportMode]);
 

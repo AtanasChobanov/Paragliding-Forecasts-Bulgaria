@@ -2,11 +2,14 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { getTableName } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-sqlite/migrator";
+import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { openDatabase, type DatabaseConnection } from "../src/connection.js";
 import { runMigrations } from "../src/migrate.js";
+import * as schema from "../src/schema.js";
 
 const dataLocalDirectory = fileURLToPath(new URL("../../../data/local/", import.meta.url));
 
@@ -100,6 +103,56 @@ afterEach(() => {
     rmSync(testDirectory, { force: true, maxRetries: 3, recursive: true, retryDelay: 20 });
     testDirectory = undefined;
   }
+});
+
+describe("migrated Drizzle schema", () => {
+  it.each(Object.values(schema).map((table) => ({ name: getTableName(table), table })))(
+    "matches the SQLite columns and foreign-key relationships for $name",
+    ({ name, table }) => {
+      const { columns, foreignKeys } = getTableConfig(table);
+      const { sqlite } = activeConnection();
+      // INTEGER PRIMARY KEY aliases the rowid even when PRAGMA omits NOT NULL.
+      const actualColumns = sqlite
+        .prepare(
+          `SELECT name, type,
+             CASE WHEN pk = 1 AND type = 'INTEGER'
+               AND (SELECT count(*) FROM pragma_table_info(?1) WHERE pk > 0) = 1
+               THEN 1 ELSE [notnull] END AS [notnull]
+           FROM pragma_table_info(?1)`,
+        )
+        .all(name);
+      expect(actualColumns).toHaveLength(columns.length);
+      expect(actualColumns).toEqual(
+        expect.arrayContaining(
+          columns.map((column) => ({
+            name: column.name,
+            type: column.getSQLType().toUpperCase(),
+            notnull: Number(column.notNull),
+          })),
+        ),
+      );
+
+      const actualReferences = sqlite
+        .prepare(
+          `SELECT [table], [from], [to], on_delete, on_update, seq
+           FROM pragma_foreign_key_list(?)`,
+        )
+        .all(name);
+      const expectedReferences = foreignKeys.flatMap((foreignKey) => {
+        const reference = foreignKey.reference();
+        return reference.columns.map((column, index) => ({
+          table: getTableName(reference.foreignTable),
+          from: column.name,
+          to: reference.foreignColumns[index]?.name,
+          on_delete: foreignKey.onDelete?.toUpperCase() ?? "NO ACTION",
+          on_update: foreignKey.onUpdate?.toUpperCase() ?? "NO ACTION",
+          seq: index,
+        }));
+      });
+      expect(actualReferences).toHaveLength(expectedReferences.length);
+      expect(actualReferences).toEqual(expect.arrayContaining(expectedReferences));
+    },
+  );
 });
 
 const insertWeatherGraph = (targetConnection = activeConnection()): void => {
@@ -1203,6 +1256,21 @@ describe("weather foundation upgrade", () => {
       "UPDATE weather_product_valid_times " +
         "SET required_inputs_last_modified_at_utc = '2026-08-20T03:30:00Z' WHERE id = 10",
     );
+    upgradeConnection.sqlite.exec(`
+      PRAGMA foreign_keys = OFF;
+      INSERT INTO weather_product_valid_times (id, product_run_id, valid_at_utc)
+      VALUES (999, -1, '2026-08-20T13:00:00Z');
+      PRAGMA foreign_keys = ON;
+    `);
+    expect(() => {
+      runMigrations(databaseUrl);
+    }).toThrow("Weather schema migration requires an existing valid foreign-key graph.");
+    expect(
+      upgradeConnection.sqlite
+        .prepare("SELECT name FROM pragma_table_info('weather_product_runs') WHERE name = ?")
+        .get("available_at_utc"),
+    ).toEqual({ name: "available_at_utc" });
+    upgradeConnection.sqlite.exec("DELETE FROM weather_product_valid_times WHERE id = 999");
     upgradeConnection.close();
     upgradeConnection = undefined;
     runMigrations(databaseUrl);

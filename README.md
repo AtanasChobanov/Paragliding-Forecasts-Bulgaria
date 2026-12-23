@@ -191,6 +191,8 @@ permission before public or commercial release. [Known limitations and safety](d
 - [Development guide](docs/development.md) and [contributing](CONTRIBUTING.md)
   for engineering and review workflows.
 - [Backlog](docs/tasks.md) for ticket scope and status.
+- [Final review](docs/T-037-final-review.md) for the self-guided demo,
+  retrospective and test results.
 - [Handoff](docs/handoff.md) for the deliverables, verification and remaining
   work for the final review.
 - [Web](apps/web/README.md), [API](apps/api/README.md),
