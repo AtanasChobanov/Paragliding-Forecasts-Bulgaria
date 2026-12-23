@@ -176,6 +176,14 @@ the original forecast evidence for each event. See the
 [watchlist workflow](services/ml/README.md#evaluate-the-daily-watchlist-t-028)
 for publication and preview.
 
+## Known limitations
+
+The dashboard uses low-confidence baselines. Sparse recorded flights,
+especially at 200+ and 300+ km, and gaps in historical forecast evidence limit
+what the models can establish. The separately supplied source policy files
+contain demo placeholders. Review actual source terms and obtain any required
+permission before public or commercial release. [Known limitations and safety](docs/limitations.md).
+
 ## Documentation map
 
 - [Architecture](docs/architecture.md) and [decisions](docs/decisions.md) for

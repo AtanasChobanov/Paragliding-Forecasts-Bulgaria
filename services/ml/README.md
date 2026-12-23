@@ -37,9 +37,11 @@ Follow the [root setup](../../README.md#quick-start) to configure and migrate
 SQLite before running commands that use it. Use the same database for
 ingestion, joined datasets and publication. See the [local source policy
 checklist](../../data/README.md#local-source-policies) for GFS, XCContest and
-the deferred ERA5 workflow. Source requests must use reviewed permission,
-attribution and pacing. Keep credentials, raw artifacts and private records
-in local ignored files.
+the deferred ERA5 workflow. The separately supplied demo files contain
+placeholder permission records. Use the applicable source terms, attribution
+and pacing for live access, and obtain any required permission for the
+intended use. Keep credentials, raw artifacts and private records in local
+ignored files. [Source permissions before release](../../docs/limitations.md#source-permissions-before-release).
 
 Commands below use the default `file:./data/local/paragliding.db`. For another
 migrated path, use `--database-url` where supported or load the repository

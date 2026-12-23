@@ -57,8 +57,9 @@ and the [forecast selection decision](decisions.md#dec-072---read-published-sqli
 
 Python runs batch workflows for permitted flight, weather and sounding
 collection, feature building, training, backtesting and forecast publication.
-The [local source policies](../data/README.md#local-source-policies) provide
-the reviewed permission evidence.
+Local source policies record operator assertions about source use. Production
+permissions depend on the applicable source terms and any required provider
+grants. [Source permissions before release](limitations.md#source-permissions-before-release).
 
 - **XCContest.** Source artifacts and manifests support offline parsing.
   Normalized candidates pass validation, site mapping and duplicate

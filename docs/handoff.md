@@ -1,5 +1,22 @@
 # Project handoff
 
+## T-035 known limitations and safety
+
+The [limitations guide](limitations.md) is linked from the root README and
+the data and ML documentation. It explains what the sparse flight labels,
+held-out sample, historical GFS cutoff and low-confidence forecasts support.
+It covers partial publication, alert timing, and pilot responsibility for
+flight decisions. The policy documentation identifies the supplied GFS,
+ERA5 and XCContest permission records as demo placeholders. Production
+source terms, required provider grants and commercial reuse of data and
+models remain with the project owner. The guide links to the NOAA dataset
+listing, Copernicus terms and XCContest contact information.
+
+T-035 is in Review on `handover/T-032-T-037`. The sample counts and output
+semantics were checked against the backtest and implementation, and
+`repo:check`, the seven local documentation links and `git diff --check`
+passed.
+
 ## T-034 data refresh and ML workflows
 
 The mapping review guide now documents the JSONL fields, review steps,
