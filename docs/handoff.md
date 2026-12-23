@@ -1,5 +1,49 @@
 # Project handoff
 
+## T-034 data refresh and ML workflows
+
+The mapping review guide now documents the JSONL fields, review steps,
+examples for all four key types and three decisions, provisional promotion,
+and the limits of persisted rejection exclusions. Examples include sanitized
+launch evidence from retained local runs and labeled hypothetical templates.
+All six JSONL examples parsed; 25 focused mapping and pipeline tests and
+`repo:check` passed. The direct local Python environment ran the tests after
+`uv` could not write its sandboxed interpreter cache. No live source lookup
+or database mutation was performed for this documentation follow-up.
+
+Branch `codex/T-034-data-refresh-docs` starts from `8273937`. The
+[ML README](../services/ml/README.md#workflows) now leads with the operational
+publication, flight refresh, historical GFS acquisition and join, XC
+training and independent evaluation, and IGRA refresh workflows.
+Each workflow identifies its source policy, prerequisite evidence and
+the output IDs consumed by the next step. The reference covers all
+28 installed Python commands and their 61 invocation forms, with
+copyable examples and flag descriptions. Previous publication and
+watchlist anchors still resolve.
+
+The current XC study accepts the pinned corrected development dataset.
+The independent evaluator requires the approved 2025 dataset/model pair.
+The documented commands can reconstruct or reuse the supported artifact
+lineage. A different training dataset needs a versioned study contract.
+
+All 65 distinct CLI examples parsed successfully and installed `--help`
+worked for every invocation form. The 254 flag entries match the actual
+parsers. Local links and inbound README anchors passed. The three
+predictor verification examples loaded existing XC, cloudbase and
+overdevelopment bundles read-only. All 819 Python tests, Ruff lint and
+format checks, the offline uv lock check, `repo:check` and `git diff --check`
+passed. T-034 is in Review. Live acquisitions and a full historical
+rebuild or model fit remain owner-run workflows.
+
+The XCContest refresh instructions recommend `--headed` because headless
+source rendering can yield an empty flight list. The code review confirms
+that `fresh` runs automatic mapping and proposal generation, and `resume`
+applies the reviewed sibling `mapping-decisions.jsonl` before validation
+and persistence. The 13 focused pipeline tests, `repo:check`, the CLI
+example/parser and local-link verification, and `git diff --check` passed.
+Live headless and headed collection were not rerun in this documentation
+follow-up.
+
 ## T-033 clean-checkout installation and startup
 
 Branch `codex/T-033-install-run-instructions` starts from `27ffb54` on
