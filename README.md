@@ -190,8 +190,9 @@ permission before public or commercial release. [Known limitations and safety](d
   system boundaries and accepted choices.
 - [Development guide](docs/development.md) and [contributing](CONTRIBUTING.md)
   for engineering and review workflows.
-- [Backlog](docs/tasks.md) and [handoff](docs/handoff.md) for delivery status
-  and verification.
+- [Backlog](docs/tasks.md) for ticket scope and status.
+- [Handoff](docs/handoff.md) for the deliverables, verification and remaining
+  work for the final review.
 - [Web](apps/web/README.md), [API](apps/api/README.md),
   [contracts](packages/contracts/README.md),
   [database](packages/database/README.md), and [ML](services/ml/README.md) for

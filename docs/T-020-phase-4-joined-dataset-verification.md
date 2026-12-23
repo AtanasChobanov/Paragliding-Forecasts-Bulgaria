@@ -60,8 +60,8 @@ their manifest byte counts and SHA-256 hashes.
   missing or inconsistent hourly source timing.
 
 SQLite `quick_check` returned `ok`; `foreign_key_check` found no violations.
-The final focused, full-suite, lint, structure, and diff results are in
-`docs/handoff.md`. The 2025 weather acquisition is intentionally reserved for
+The final focused, full-suite, lint, structure, and diff results are in the
+handoff snapshot at `git show d620079:docs/handoff.md`. The 2025 weather acquisition is intentionally reserved for
 T-026. T-020 does not train or calibrate models, estimate cloudbase, or join
 IGRA observations (DEC-054).
 
