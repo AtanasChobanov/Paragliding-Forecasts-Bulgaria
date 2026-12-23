@@ -1,5 +1,55 @@
 # Project handoff
 
+## T-033 clean-checkout installation and startup
+
+Branch `codex/T-033-install-run-instructions` starts from `27ffb54` on
+`handover/T-032-T-037`. T-033 is in Review. The
+[root quick start](../README.md#quick-start) is the entry point for macOS/Linux
+and PowerShell. It covers tools, the npm lockfile install, root environment
+configuration, SQLite migration, combined startup and mock mode. The owning
+READMEs cover standalone servers, migration tools, browser tests and the
+[locked ML setup](../services/ml/README.md#environment-setup).
+`forecast-publish` is the documented entry point for the first operational
+publication with a supplied GFS policy and XC model bundle.
+
+A temporary macOS source checkout verified `npm ci` with a warm cache,
+two runs of `db:migrate`, combined startup in SQLite and mock modes, and the
+standalone API watcher and compiled server. The SQLite run returned seven
+sites, five unavailable forecast dates and an empty watchlist. The mock run
+served forecasts and alerts with the SQLite file absent. The standalone
+Vite and API commands also worked with custom ports and a custom SQLite path.
+A fresh uv Python install downloaded 3.12.10, synced the lockfile, loaded
+the example environment with `--env-file .env`, and passed the ecCodes
+self-check.
+
+`repo:check`, `db:check`, `typecheck`, `lint`, `format:check`, `build`,
+both Ruff checks, the offline uv lock check and `git diff --check` passed.
+All 325 TypeScript and 819 Python tests passed. Vite emitted its existing
+bundle-size warning. PowerShell commands and real GFS publication are outside
+the macOS verification.
+
+Playwright ran against the unmodified base commit `27ffb54`. Of 34 tests, 30
+passed. Four SQLite dashboard layout cases failed and reproduced with one
+worker. The 1280×600 test at 100% and the 1280×720 test at 125% reported
+overflowing cards. The 1024×768 test at 100% and the 390×844 test at 125%
+reported map labels outside the expected bounds. These results belong to
+the T-032 dashboard acceptance.
+
+The follow-up documentation audit checked the latest relevant commits and
+current code. The API endpoint table covers all nine routes. The web guide
+describes the four routed pages and current source layout. The database guide
+describes the current schema and seeded reference data. The local data guide
+lists the GFS, XCContest and ERA5 policy files and their consumers.
+
+The GitHub `handover/T-032-T-037` ref resolved to `27ffb54` and contains
+`707741d`, which adds
+`20260824184712_set_copernicus_site_elevations`. Applying the committed
+migrations twice to a fresh temporary database produced all seven expected
+site elevations with the GLO-30 EGM2008 orthometric bilinear reference.
+The foreign-key check was clean. `db:check`, `repo:check`, the 325 TypeScript
+tests, relative document links, the API endpoint table and the documented
+SQLite table names passed verification.
+
 ## T-032 dashboard changes before the beta demo
 
 Branch `codex/T-032-dashboard-demo-polish` starts from `2f02765`. The three
@@ -21,9 +71,9 @@ The flight icon's viewBox includes space for its thickened outer stroke.
 Before the row proportion adjustment, all 152 web unit, component and
 integration tests passed. `build`,
 `typecheck`, `lint`, `format:check`, `repo:check`, and `git diff --check`
-passed. The build reported the existing Vite chunk-size warning. The owner
-requested to review the design directly, so visual review and Playwright
-execution are pending. The T-032 demo and acceptance are still open.
+passed. The build reported the existing Vite chunk-size warning. The Chromium
+results above cover `27ffb54`. The T-032 demo and the owner's visual review
+are still open.
 
 ## T-031 alert regression tests
 

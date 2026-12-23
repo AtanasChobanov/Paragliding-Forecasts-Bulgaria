@@ -5,6 +5,88 @@ service. It keeps source collection, offline replay, review, validation, and
 persistence boundaries explicit. Commands below operate only on local artifacts
 unless they explicitly require `--allow-live-network`.
 
+## Environment setup
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run
+the following from the repository root in macOS/Linux or PowerShell:
+
+```bash
+uv --version
+uv sync --project services/ml --locked
+uv run --project services/ml --locked python --version
+uv run --project services/ml --locked python -m eccodes selfcheck
+```
+
+`uv sync` reads `services/ml/.python-version`, finds or downloads Python
+**3.12.10**, and installs `uv.lock` into `services/ml/.venv`. The output of
+`python --version` should match that pin. The frozen XC model checks the exact
+Python, NumPy, SciPy, scikit-learn and Pydantic versions when it loads. Use
+`uv run --project services/ml --locked` from the repository root so commands
+use the project's interpreter and dependencies without activating the venv.
+
+The ecCodes check should report `Your system is ready.` The locked
+`eccodeslib` wheel supplies the native ecCodes library and definitions on
+macOS/Linux. Windows uses the native library bundled with its ecCodes wheel.
+Run the check before processing GRIB input.
+
+Python is a batch service. For jobs that use SQLite, follow the
+[root setup](../../README.md#quick-start) to install the npm workspaces,
+configure the file, and apply the database migrations. The migration and
+publication commands can run with the API and Vite stopped.
+
+### Local input and model setup
+
+A migrated database seeds the sites, elevations and sampling configuration.
+To produce the first real dashboard data, supply the reviewed
+`data/local/gfs-usage-policy.json` and an intact compatible XC model bundle
+at `data/models/xc-probability/<xc-model-id>/`. The normal first publication
+uses [`forecast-publish`](#publish-and-retain-operational-forecasts-t-025).
+A fresh database with those local inputs can publish new forecasts without
+historical training data. Replaying a past run key requires its original
+retained data.
+
+The usual database path is `file:./data/local/paragliding.db`. If you change
+`DATABASE_URL` in the root `.env`, add `--env-file .env` before
+`forecast-publish` in the [publication command](#publish-and-retain-operational-forecasts-t-025),
+or pass the same URL with `--database-url` after the command name.
+Publication reads its option or the process environment.
+
+### Verify or work on the ML environment
+
+These checks use local fixtures.
+
+```bash
+uv run --project services/ml --locked pytest services/ml/tests -q
+uv run --project services/ml --locked ruff check services/ml
+uv run --project services/ml --locked ruff format --check services/ml
+```
+
+Install [Python Playwright Chromium](https://playwright.dev/python/docs/browsers)
+with `uv run --project services/ml --locked playwright install chromium`
+when running the live XCContest browser collector. Forecast publication and
+the offline parser use the standard uv environment.
+
+### VS Code (optional)
+
+Open the repository root and install Microsoft's Python and Pylance extensions.
+After syncing, run **Python: Select Interpreter**, choose **Enter interpreter
+path**, and select `services/ml/.venv/bin/python` on macOS/Linux or
+`services/ml/.venv/Scripts/python.exe` on Windows. Then run **Developer: Reload
+Window** and open a new terminal. Running `uv run` in a terminal does not select
+the interpreter used by Pylance.
+
+The ignored local `.vscode/settings.json` can aid discovery:
+
+```json
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/services/ml/.venv",
+  "python-envs.defaultEnvManager": "ms-python.python:venv",
+  "python-envs.workspaceSearchPaths": ["./services/ml/.venv"],
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["services/ml/tests"]
+}
+```
+
 ## T-026 independent 2025 XC backtest
 
 DEC-079 fixes an offline evaluation of the existing frozen XC model. The input
@@ -623,152 +705,6 @@ Synthetic checks (no real prediction replay):
 
 ```powershell
 uv run --project services/ml pytest services/ml/tests/test_cloudbase_physics.py services/ml/tests/test_cloudbase_inputs.py services/ml/tests/test_cloudbase_calculation.py services/ml/tests/test_cloudbase_service.py -q
-```
-
-## Service orientation and setup
-### Status
-
-The permitted XCContest browser collector and its offline parser/normalizer are
-implemented. The parser turns immutable rendered list artifacts into deduplicated
-local staging records only; it does not match sites, update mappings, write
-SQLite, or make source requests. Weather feature engineering and the T-022
-cloudbase batch are also implemented below; XC training remains a later task.
-
-### Why Python exists in a TypeScript-first repository
-
-Product behavior, HTTP transport, and the dashboard stay in TypeScript. Python
-is used only where its scientific ecosystem is the practical choice:
-
-- historical flight and weather ingestion;
-- tabular and atmospheric feature engineering;
-- `pandas`, `xarray`, NetCDF, and sounding workflows;
-- transparent baseline and tree-based models;
-- backtesting, calibration, and batch prediction.
-
-The Node API remains the only browser-facing backend. The initial Python side
-is a batch pipeline that writes documented, versioned outputs for the API to
-read; it is not automatically a second HTTP service.
-
-### Environment setup
-
-From the repository root:
-
-```powershell
-uv sync --project services/ml --locked
-uv run --project services/ml --locked python -m eccodes selfcheck
-```
-
-`uv` reads this project's `.python-version` and creates `services/ml/.venv`.
-Python 3.12.10 matches the retained frozen XC model's numerical environment;
-the model reader checks the exact Python, NumPy, SciPy, scikit-learn and
-Pydantic versions. Use the committed `uv.lock` with `--locked` for setup and
-commands. Do not copy a virtual environment or `node_modules` from another
-computer; recreate them using uv and npm.
-
-The Python `eccodes==2.47.0` bindings need a native ecCodes library. The project
-explicitly locks `eccodeslib==2.47.3.23` for macOS/Linux because the inherited
-lockfile omitted that platform dependency. The wheel supplies the native
-library and its definitions; Homebrew and manual library-path exports are not
-needed for this setup. Windows continues to use its existing bindings wheel.
-The self-check above must find the library and report that the system is ready.
-Ruff success alone does not check imports or native libraries.
-
-#### VS Code
-
-Open the repository root and install Microsoft's Python and Pylance extensions.
-After syncing, run **Python: Select Interpreter**, choose **Enter interpreter
-path**, and select `services/ml/.venv/bin/python` on macOS/Linux or
-`services/ml/.venv/Scripts/python.exe` on Windows. Then run **Developer: Reload
-Window** and open a new terminal. Running `uv run` in a terminal does not select
-the interpreter used by Pylance.
-
-The ignored local `.vscode/settings.json` can aid discovery:
-
-```json
-{
-  "python.defaultInterpreterPath": "${workspaceFolder}/services/ml/.venv",
-  "python-envs.defaultEnvManager": "ms-python.python:venv",
-  "python-envs.workspaceSearchPaths": ["./services/ml/.venv"],
-  "python.testing.pytestEnabled": true,
-  "python.testing.pytestArgs": ["services/ml/tests"]
-}
-```
-
-Explicitly select the interpreter even if a different environment was previously
-saved for this workspace. Avoid installing packages into system Python to clear
-editor diagnostics.
-
-#### Fresh GFS and predictions on a new machine
-
-An empty database created by the documented npm migrator is sufficient; old
-flight/weather rows and the historical development dataset are not needed for
-new inference with the retained final XC model. Keep the reviewed local
-`data/local/gfs-usage-policy.json` and the intact model directory
-`data/models/xc-probability/5c469fdfebd87261f2070af6d0479cfbe8177d29982fc858cea27af1687e3cbc/`.
-The migrations supply the reviewed sites, elevations and sampling configuration.
-
-The owner runs the following from the repository root. These are **zsh/bash**
-templates: replace the quoted placeholders before execution. PowerShell
-examples elsewhere use backticks; zsh/bash uses a backslash for continuation.
-
-```bash
-uv run --project services/ml --locked weather-ingest fresh \
-  --purpose operational_forecast \
-  --explicit-run-at '<issue-date>T06:00:00Z' \
-  --local-date '<target-date-YYYY-MM-DD>' \
-  --maximum-total-mib '<reviewed-daily-cap-MiB>' \
-  --allow-live-network
-
-uv run --project services/ml --locked xc-probability predict \
-  --model-id 5c469fdfebd87261f2070af6d0479cfbe8177d29982fc858cea27af1687e3cbc \
-  --run-key '<new-successful-run-key>'
-uv run --project services/ml --locked cloudbase-predict --run-key '<new-successful-run-key>'
-uv run --project services/ml --locked overdevelopment-predict --run-key '<new-successful-run-key>'
-```
-
-Choose the issue-date 06Z cycle and a target date at D+1, D+2 or D+3. Prediction
-requires source readiness by 16:00 Europe/Sofia on the issue date; a later
-download does not replace that evidence. Review the acquisition byte cap for
-the chosen daily scope using the existing [collection workflow](#gfs-raw-planning-and-collection-t-018s03).
-`gfs-collect` alone only collects raw evidence; `weather-ingest fresh` also
-parses, samples, validates, builds features and persists the completed run.
-Use its new successful run key for inference, rather than historical example
-keys from the handoff. Retain the resulting manifests, ledger, interim batches
-and SQLite together. Cloudbase also needs the compact grid matrices.
-
-Verify the local environment without downloading weather or writing real
-predictions:
-
-```bash
-uv run --project services/ml --locked pytest services/ml/tests -q
-uv run --project services/ml --locked ruff check services/ml
-uv run --project services/ml --locked ruff format --check services/ml
-```
-
-Only add a dependency when a task requires a new one; this is not a setup step.
-Use uv rather than editing an activated environment. For example:
-
-```powershell
-uv add --project services/ml pandas
-uv add --project services/ml --dev pytest
-```
-
-### Planned layout
-
-```text
-services/ml/
-|-- src/paragliding_forecasts_ml/
-|   |-- ingestion/
-|   |   |-- common/
-|   |   `-- xccontest/
-|   |-- features/
-|   |-- models/
-|   |-- prediction/
-|   |-- storage/
-|   `-- validation/
-|-- tests/
-|-- pyproject.toml
-`-- uv.lock
 ```
 
 ## XCContest flight ingestion (T-020)
@@ -2918,19 +2854,27 @@ manifest SHA-256. T-019 is now in Review.
 
 ## Publish and retain operational forecasts (T-025)
 
-Set up the locked uv environment, apply the repository's Drizzle migrations
-with `npm run db:migrate --workspace @paragliding-forecasts/database`, and
-provide the reviewed GFS usage policy and the intact XC model directory under
-`data/models/xc-probability/<xc-model-id>/`. Startup checks the database, the
-GFS registry and operational permission, and the seven configured sites.
-Run the commands from the repository root. Both accept `--project-root` and
-`--database-url` for an existing SQLite database below the project data root.
-Publication also accepts `--policy-file`.
+Complete the [ML environment setup](#environment-setup) and
+[local input and model setup](#local-input-and-model-setup) first.
+The normal publication command runs from the repository root. Replace
+`YOUR_XC_MODEL_ID` with the directory name of the supplied XC model bundle.
 
 ```bash
-uv run --project services/ml --locked forecast-publish \
-  --model-id <xc-model-id> --allow-live-network
+uv run --project services/ml --locked forecast-publish --model-id YOUR_XC_MODEL_ID --allow-live-network
 ```
+
+For each eligible horizon, publication collects or reuses GFS input, parses
+and samples it, validates it, and persists the daily weather features. It runs
+the XC, cloudbase and overdevelopment predictors, publishes their results
+to SQLite, then evaluates the daily watchlist once the forecast jobs finish.
+Reload the dashboard to see the new publications. Individual weather and
+predictor commands are available for inspection, offline experiments or
+replay of a particular stage.
+
+Startup checks the migrated database, GFS registry, operational permission and
+seven configured sites. Publication and pruning accept `--project-root` and
+`--database-url` for an existing SQLite database below the project data root.
+Publication also accepts `--policy-file`.
 
 Without an explicit scope the command fixes its start date in Europe/Sofia.
 Before 13:00 it fills any gaps for today, tomorrow and the day after from

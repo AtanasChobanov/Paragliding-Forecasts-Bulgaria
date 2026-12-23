@@ -2,108 +2,80 @@
 
 `@paragliding-forecasts/database` is the sole owner of SQLite schema
 declarations, Drizzle migration history, and the Node-side connection boundary.
-It owns both the validated-flight foundation and the T-018 source-neutral
-weather persistence contract. Python may write rows through a non-migrating
-adapter, but it never owns DDL.
+It owns flight, weather, forecast and alert persistence. Python uses the
+migrated schema through a non-migrating adapter.
 
 The default database is `data/local/paragliding.db`, configured as
 `DATABASE_URL=file:./data/local/paragliding.db`. The connection accepts only a
 relative `file:` URL that resolves below the repository `data/` directory and
 enables `PRAGMA foreign_keys = ON` for every Node connection.
 
-## Commands
+## Apply migrations
 
-Run these from the repository root:
+After `npm ci` and local [configuration](../../README.md#local-configuration),
+run from the repository root:
+
+```bash
+npm run db:migrate --workspace @paragliding-forecasts/database
+```
+
+Use `npm.cmd` in PowerShell. The migrator uses `DATABASE_URL` from the process
+environment, then the root `.env`, then the default path. It creates the SQLite
+file and its parent directory as needed and applies pending migrations from
+`drizzle/`. Rerunning it on an up-to-date database leaves the migration
+history as it was. Node's built-in `node:sqlite` supplies the SQLite engine.
+
+## Schema maintenance commands
+
+Use these when working on the database workspace.
 
 ```powershell
 npm.cmd run db:generate --workspace @paragliding-forecasts/database -- --name <lower_snake_case_name>
 npm.cmd run db:check --workspace @paragliding-forecasts/database
-npm.cmd run db:migrate --workspace @paragliding-forecasts/database
 npm.cmd run test --workspace @paragliding-forecasts/database
 ```
 
-`db:generate` creates Drizzle migration files. Review SQL and its metadata
-before `db:migrate`; never use `drizzle-kit push`. The migrator applies only the
-committed files in `drizzle/`, so a second run records no duplicate work.
+`db:generate` creates Drizzle migration files for a schema change.
+Review the generated SQL and metadata before applying the migration.
+`db:check` checks the Drizzle migration metadata. Follow the
+[migration review workflow](../../CONTRIBUTING.md#database-migrations)
+when committing a schema change.
 
 The migrations use SQLite `STRICT` tables. Drizzle Kit does not yet declare
 that table option in the TypeScript schema, so every reviewed generated
 migration receives only the minimum explicit `STRICT` amendment before review.
 
-The T-028 `create_alert_watchlist` migration adds two empty tables to the
-forecast schema and preserves existing publications. `alert_evaluations` links
-each 100 or 200 km event to its exact prediction and policy version. `alerts`
-stores one `daily_watchlist` notification per evaluation. New evaluations are
-active and new notifications are unread. Both timestamps use UTC to the second
-(`YYYY-MM-DDTHH:MM:SSZ`); foreign keys protect the forecast and evaluation
-records referenced by the watchlist. Apply the migration with `db:migrate`
-before enabling the alert writer.
+## Seeded reference data
 
-The first T-020 hourly-source-timing migration adds nullable
-`weather_product_valid_times.required_inputs_last_modified_at_utc`. GFS stores
-the maximum verified GRIB/`.idx` Last-Modified time for one valid hour; a
-job's source-ready proxy is derived from its selected hours. After the owner's
-one-off repair, a second forward-only migration removes the obsolete
-`weather_product_runs.available_at_utc` column. This rebuilds the product table
-while preserving its IDs and the per-hour timing rows. The migration entrypoint
-temporarily disables foreign-key enforcement outside Drizzle's transaction as
-SQLite requires for a populated parent-table rebuild, checks the rebuilt graph
-inside that transaction, and restores enforcement afterward. Take a fresh
-SQLite backup after the repair and before running `db:migrate` on the owner DB.
-Migration triggers reject point samples whose run and valid time belong to
-different products, and daily inputs whose run or point footprint differs
-from their snapshot. These trigger invariants also apply to updates of
-referenced identity fields; the Drizzle schema alone cannot express them.
+A fresh migration seeds seven active sites, their weather sampling
+configuration, and the source registry entries. Each
+`weather_site_sampling_configs` row has a sampling coordinate and a reviewed
+Copernicus DEM GLO-30 elevation in metres MSL. The
+[`set_copernicus_site_elevations` migration](drizzle/20260824184712_set_copernicus_site_elevations/migration.sql)
+sets `reference_elevation_msl_m` and `elevation_reference` with the EGM2008
+orthometric bilinear reference. Dobrich uses the Kardam weather sampling
+coordinate while the site catalog keeps its map coordinate. GFS jobs load
+these configurations during sampling preflight.
 
-## Current schema boundary
+The source registry includes NOAA GFS and Copernicus ERA5. Live weather
+acquisition uses GFS. The registry describes source identity and eligibility,
+while source adapters define transport and local usage policies supply the
+permission evidence.
 
-The flight path uses `flight_sources`, `sites`, `source_site_mappings`,
-`flight_ingestion_runs`, and `flight_records`. T-018 renames the former
-`ingestion_runs` table without rebuilding it, preserving existing rows and
-foreign keys. Its legacy internal constraint and index names intentionally stay
-unchanged because renaming those objects would require an unsafe, unnecessary
-SQLite table rebuild.
+## Schema
 
-The weather path uses fourteen normalized tables:
+| Area | Tables and responsibilities |
+| --- | --- |
+| Flights | `sites`, `flight_sources`, `source_site_mappings`, `source_site_exclusions`, `flight_ingestion_runs`, and `flight_records` track canonical sites, source review decisions and accepted flights. |
+| Weather identity | `weather_sources`, `weather_ingestion_runs`, `weather_product_runs`, and `weather_product_valid_times` record provenance, product versions and per-hour readiness. |
+| Spatial sampling | `weather_site_sampling_configs`, `weather_grids`, `weather_grid_points`, `weather_sampling_footprints`, and `weather_sampling_footprint_nodes` identify each approved sampling location and footprint. |
+| Weather facts | `weather_point_samples` and its profile, convection and interval children keep canonical hourly measurements. |
+| Weather features | `weather_daily_feature_snapshots`, `weather_daily_feature_snapshot_inputs`, `weather_daily_feature_profile_layers`, and `weather_field_provenance` retain derived features and the exact hourly evidence and field quality. |
+| Published forecasts | `prediction_runs`, `predictions`, `prediction_cloudbase_hours`, `prediction_metric_details`, `prediction_drivers`, and `prediction_driver_inputs` retain the selected model outputs and their evidence. |
+| Watchlist | `alert_evaluations` links threshold events to their exact prediction. `alerts` stores the channel notification and acknowledgment state. |
 
-- source and execution identity: `weather_sources`, `weather_ingestion_runs`,
-  and `weather_product_runs`;
-- approved site/grid sampling: `weather_site_sampling_configs`,
-  `weather_grids`, `weather_grid_points`, `weather_sampling_footprints`, and
-  `weather_sampling_footprint_nodes`;
-- canonical and repeated measurements: `weather_samples`,
-  `weather_profile_levels`, `weather_convection_measurements`, and
-  `weather_interval_measurements`;
-- derived ML-ready values and per-field audit meaning:
-  `weather_feature_snapshots` and `weather_field_provenance`.
-
-Raw/interim artifacts remain files under `data/raw` and `data/interim`; the
-run's manifest path and SHA-256 are the database pointer. There is deliberately
-no `weather_artifacts` table. Field quality such as `real`, `derived`, or
-`missing` is stored per field in `weather_field_provenance`, not once for a
-multi-field record.
-
-`weather_sources` is the approved persistent source registry and validator allow-list.
-`20260826120000_seed_approved_weather_sources` seeds the active GFS
-`noaa_gfs_0p25_aws_grib2` and ERA5 `copernicus_era5` rows with their public
-base URLs. It does not make the database a transport configuration store:
-source adapters retain their reviewed pinned endpoint and source-specific auth,
-path, rate-limit, and request construction. S06 snapshots and hashes the exact
-registry row that authorized a validation run.
-The foundation migration contains schema only. Reviewed follow-up data
-migrations provision exactly one `weather_site_sampling_configs` row for every
-canonical site. Six use their canonical site coordinates; Dobrich uses the
-accepted Kardam weather coordinate `43.746321, 28.074025`. Ingestion never
-auto-creates or recommends these rows: a missing/incomplete row fails sampling
-preflight.
-
-`20260824184712_set_copernicus_site_elevations` pins the seven reviewed
-Copernicus DEM GLO-30 bilinear EGM2008 orthometric elevations. Its guard requires
-the exact coordinate/reference pre-state and aborts instead of overwriting
-drifted configuration. A repeatable live fetch is a review aid; it does not
-update the database. Grids and sampling footprints remain run/model-derived and
-are persisted later by T-018/S08.
-
-`20260824183235_add_provider_pbl_agl` adds the missing direct provider boundary-
-layer AGL field to `weather_samples`, distinct from the versioned derived PBL
-field on `weather_feature_snapshots`.
+Weather and flight artifacts remain under `data/raw/` and `data/interim/`.
+Ingestion records retain the corresponding evidence identity. Forecast and
+alert tables start empty and are populated by the publication workflow.
+See [schema.ts](src/schema.ts) for the table declarations and
+[Architecture](../../docs/architecture.md#storage) for the data flow.

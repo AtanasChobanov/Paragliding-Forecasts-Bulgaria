@@ -18,6 +18,19 @@ generated artifacts.
 All zones except `samples/` are ignored by `data/.gitignore`. Their `.gitkeep`
 files preserve the intended layout only.
 
+## Local source policies
+
+For source workflows on a fresh machine, copy the reviewed policy files from
+the owner's local data into `data/local/`. Each workflow uses its own policy.
+The files are supplied separately from the checkout. Dashboard startup and
+mock mode work without them.
+
+| File | Workflow |
+| --- | --- |
+| `data/local/gfs-usage-policy.json` | Default GFS policy for `forecast-publish` and the weather ingestion preflight. Operational publication requires operational use to be allowed in the policy. |
+| `data/local/xccontest-import-policy.json` | Reviewed XCContest import policy. Pass it as `--policy-file data/local/xccontest-import-policy.json` to `xccontest-ingest fresh` or `resume`. |
+| `data/local/era5-usage-policy.json` | Separate ERA5 usage policy. Keep it with the local source setup for the future ERA5 adapter. The CDS collector is deferred. |
+
 ## Rules
 
 - Never commit credentials, tokens, private pilot data, or data prohibited by a

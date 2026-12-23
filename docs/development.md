@@ -10,22 +10,11 @@
 
 ## Clean-checkout setup
 
-```powershell
-npm.cmd install
-uv sync --project services/ml
-Copy-Item .env.example .env
-npm.cmd run repo:check
-npm.cmd run db:migrate --workspace @paragliding-forecasts/database
-```
-
-PowerShell may block `npm.ps1`; `npm.cmd` avoids that wrapper. On macOS/Linux,
-use `npm` and `cp`. CI and clean-verification runs should use `npm ci` to
-install exactly the committed JavaScript lockfile.
-
-For Python on a new machine, follow the [ML environment setup](../services/ml/README.md#environment-setup):
-use `uv sync --project services/ml --locked`, run the ecCodes self-check, and
-select `services/ml/.venv` in VS Code. The ML README also documents the zsh/bash
-fresh-GFS-to-prediction flow with a newly migrated empty database.
+Use the [root quick start](../README.md#quick-start) for the install order,
+shell commands, local configuration and server startup. For Python work,
+follow the [ML environment setup](../services/ml/README.md#environment-setup).
+Jobs that ingest or publish source data also use
+[local source policies](../data/README.md#local-source-policies).
 
 ## Adding dependencies
 
@@ -54,24 +43,17 @@ workspaces.
 
 ## SQLite schema and migrations
 
-T-012 introduces `packages/database` as the single owner of SQLite schema
-declarations, Drizzle Kit generation, reviewed SQL migrations, and migration
-history. Python may use the migrated SQLite file through a non-migrating
-adapter; it must not create tables or use Alembic/another migration system.
+`packages/database` owns SQLite schema declarations, reviewed Drizzle
+migrations and migration history. Node uses its built-in SQLite engine.
+Python reads or writes records through an adapter against the migrated schema.
 
-The following T-012 command contract is implemented and verified:
+Apply committed migrations during [local setup](../packages/database/README.md#apply-migrations).
+If your ticket changes the schema, use the generation and verification
+commands in the [database README](../packages/database/README.md#schema-maintenance-commands).
 
-```powershell
-npm.cmd run db:generate --workspace @paragliding-forecasts/database -- --name <lower_snake_case_name>
-npm.cmd run db:check --workspace @paragliding-forecasts/database
-npm.cmd run db:migrate --workspace @paragliding-forecasts/database
-```
-
-Use `db:generate` to create committed SQL migration files from the Drizzle
-schema, review the result, then apply it through `db:migrate`. Never use
-`drizzle-kit push`: this repository requires a reviewed, reproducible migration
-history. Commit the schema declaration, generated SQL, and `drizzle/meta`
-snapshot/journal files together.
+Use `db:generate` to create SQL migration files from the Drizzle schema,
+review the result, then apply it through `db:migrate`. Keep the schema
+declaration, generated SQL, and migration snapshots together in the commit.
 
 Migration names passed to Drizzle Kit are concise lower `snake_case`, for
 example `create_flight_foundation`. Never edit or rename a migration that has
@@ -87,10 +69,10 @@ The runnable workspaces implement these root commands:
 | --- | --- |
 | `npm run dev` | Supervise the API and Vite watchers; stop the sibling when either exits |
 | `npm run dev:api` | Build contracts and database workspace and start the API watcher |
-| `npm run dev:web` | Start Vite on the configured strict port |
+| `npm run dev:web` | Build contracts and start Vite on the configured strict port |
 | `npm run start:api` | Build API and its workspace dependencies and start compiled JavaScript |
 | `npm run build` | Build database, contracts/API, and emit the production Vite bundle |
-| `npm run typecheck` | Strictly type-check database/contracts/API/web without emitting |
+| `npm run typecheck` | Type-check database, contracts, API and web, building declarations required by the workspaces |
 | `npm run lint` | Lint TypeScript and TSX source/tests, including database |
 | `npm run format:check` | Verify maintained TS/TSX/HTML/SCSS/config formatting |
 | `npm test` | Run database, contract, API, and web unit/integration/component suites |
@@ -131,7 +113,7 @@ the backlog item in commits and pull requests.
 
 ## Checks by area
 
-Current and planned checks by area are:
+Run the checks relevant to the changed area.
 
 | Area | Expected checks |
 | --- | --- |
@@ -139,7 +121,8 @@ Current and planned checks by area are:
 | Web | typecheck, unit/component tests, production build, browser smoke test |
 | API | build, lint, format, typecheck, unit/integration tests, real-socket smoke test |
 | Contracts | build, schema/type tests, invariant and compatibility checks |
-| Database | fresh-file migrations, migration idempotence, schema/constraint integrity, and connection-path checks |`n| ML | Ruff, pytest, schema/data-quality checks, reproducible backtests |
+| Database | fresh-file migrations, migration idempotence, schema/constraint integrity, and connection-path checks |
+| ML | Ruff, pytest, schema/data-quality checks, reproducible backtests |
 
 Do not make the root command report success by swallowing failed child checks.
 

@@ -83,7 +83,6 @@ consequences. Temporary progress and Git state belong in
 | DEC-068     | Store GFS source readiness per valid hour and guard weather graph identity   | Accepted   | 2026-10-06 |
 | DEC-069     | Correct joined thermal features through an immutable derived layer          | Accepted   | 2026-10-21 |
 | DEC-070     | Develop XC models chronologically and pool the sparse 300+ conversion rate | Accepted | 2026-10-31 |
-
 | DEC-071     | Publish operational 06Z forecasts to SQLite and retain compact evidence | Accepted | 2026-11-17 |
 | DEC-072     | Read published SQLite forecasts on the home dashboard | Accepted | 2026-11-17 |
 | DEC-073     | Read published details and exact weather evidence in one viewport | Accepted | 2026-11-18 |
