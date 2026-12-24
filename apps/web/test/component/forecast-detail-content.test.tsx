@@ -67,9 +67,9 @@ describe("forecast detail content", () => {
     expect(popup).not.toHaveTextContent("Height references");
     expect(popup).not.toHaveTextContent("Cloud formation");
     await userEvent.keyboard("{Escape}");
-    expect(within(cloud).getByText("Confidence")).toBeVisible();
+    expect(within(cloud).getByText("Conf.")).toBeVisible();
     expect(
-      within(screen.getByRole("article", { name: "OD risk" })).getByText("Confidence"),
+      within(screen.getByRole("article", { name: "OD risk" })).getByText("Conf."),
     ).toBeVisible();
     expect(screen.queryByText(/daily maximum ·/u)).not.toBeInTheDocument();
   });

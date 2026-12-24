@@ -26,6 +26,13 @@ describe("resolveDatabaseFilePath", () => {
   ])("rejects an invalid database URL: %s", (databaseUrl) => {
     expect(() => resolveDatabaseFilePath(databaseUrl, repositoryRoot)).toThrow(/DATABASE_URL/);
   });
+
+  it("rejects even an absolute path inside the data directory", () => {
+    const path = resolve(repositoryRoot, "data/local/test.db");
+    expect(() => resolveDatabaseFilePath(`file:${path}`, repositoryRoot)).toThrow(
+      "DATABASE_URL must be relative to the repository root.",
+    );
+  });
 });
 
 describe("read-only SQLite connection", () => {

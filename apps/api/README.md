@@ -1,26 +1,31 @@
 # HTTP API
 
-## Status
-
 The API reads the active site catalog, forecast summaries, five-day previews
-and detailed forecasts from the local SQLite database. Explicit mock mode
-serves synthetic data through the same public contracts.
+and detailed forecasts from local SQLite. The loopback watchlist reads alert
+evaluations and acknowledges individual notifications. Mock mode serves
+synthetic forecasts and alerts through the same public contracts.
 
 ## Run locally
 
-From the repository root:
+Complete the [root setup](../../README.md#quick-start) first. Use
+`npm run dev` for the dashboard and API together. For API work on its own,
+run one of these from the repository root:
 
-```powershell
-npm.cmd run dev:api
+```bash
+npm run dev:api
 ```
 
-The watch command builds the contracts and database workspaces and starts on
-`http://127.0.0.1:3000` by default. SQLite mode requires an existing migrated
-database. Apply migrations through the database workspace during setup. To run compiled output:
+The watch command builds the shared contracts and database workspace first.
+To build the API and run the compiled server without watch mode, use:
 
-```powershell
-npm.cmd run start:api
+```bash
+npm run start:api
 ```
+
+In PowerShell, use `npm.cmd` in place of `npm`. Both commands use the same
+configuration. On the default bind address, check
+[`/health`](http://127.0.0.1:3000/health) for a JSON response with status `ok`.
+SQLite mode needs the [committed migrations](../../packages/database/README.md#apply-migrations).
 
 ## Endpoints
 
@@ -31,6 +36,10 @@ npm.cmd run start:api
 | `GET /api/v1/forecasts?siteSlug=sopot&date=YYYY-MM-DD`                     | Detailed location/date payload used by the routed detail page       |
 | `GET /api/v1/forecasts/summaries?date=YYYY-MM-DD&siteSlugs=sopot,zlatitsa` | One batched set of dashboard overview cards for a date              |
 | `GET /api/v1/forecasts/days?siteSlug=sopot`                                | Exactly five 100+ km preview slots centered on Sofia's current date |
+| `GET /api/v1/alerts` | Active unread watchlist notifications and total unread count |
+| `GET /api/v1/alert-evaluations` | Active and inactive watchlist history |
+| `GET /api/v1/alert-evaluations/:id` | One evaluation with its original forecast evidence |
+| `PATCH /api/v1/alerts/:id/acknowledgment` | Mark one notification as read |
 
 All request and response payloads are validated with the shared strict Zod
 contracts. Malformed, missing, repeated, or unsupported query values return
@@ -73,8 +82,7 @@ CAPE/CIN use the start sample. At 20:00 those three inputs say `Outside OD
 interval inputs`. Low cloud, humidity and wind retain all eleven hours.
 Cloudbase context includes surface fields, separately labelled stored weather
 LCL and retained heat-flux intervals. Ambiguous intervals remain missing.
-The full consumed T-022 model column is retained only in ML artifacts; the
-API does not substitute the older SQL profile for it.
+The full consumed cloudbase model column is retained in the ML artifacts.
 
 `explanations` contains the five metric groups in P100/P200/P300/OD/cloudbase
 order. It preserves up to three drivers in their published ranks, their
@@ -95,10 +103,8 @@ check actual Sofia/DST hours, metric evidence and daily/hourly consistency.
 Broken mandatory graphs, conflicting provenance and corrupt maxima produce
 5xx errors. Missing weather values retain their own missing states.
 
-The adapter does not read raw/interim/prediction files, invoke Python or
-calculate probabilities. Mock detail inputs and hours are explicitly synthetic.
-The browser caches detail by slug/date until manual reload; Retry reissues a
-failed request. See [the detail contract decision](../../docs/decisions.md#dec-073---read-published-details-and-exact-weather-evidence-in-one-viewport).
+Mock detail inputs and hours are explicitly synthetic. See
+[the detail contract decision](../../docs/decisions.md#dec-073---read-published-details-and-exact-weather-evidence-in-one-viewport).
 
 ### Dashboard summaries
 
@@ -161,13 +167,30 @@ Calendar arithmetic is date-only and DST-safe. The service derives the current
 date in `Europe/Sofia`, then shifts calendar dates through UTC construction;
 it does not add fixed 24-hour timestamp durations.
 
-## React data-loading boundary
+### Daily watchlist
 
-The home route first reads the site catalog and then days for the selected
-site. Once an available date is selected, a single deduplicated summary
-request supplies both the overview and the comparison cards. The
-[web README](../web/README.md#url-selection-behavior) defines URL fallback and
-refresh behavior.
+The SQLite watchlist is available on `127.0.0.1`, `::1`, and `localhost` bindings.
+Keep the API on loopback behind any owner-authenticated private proxy. The
+watchlist routes rely on that access boundary and have no login flow.
+
+- `GET /api/v1/alerts` returns only active unread `daily_watchlist` entries
+  and their unpaginated count.
+- `GET /api/v1/alert-evaluations` includes active and inactive history.
+- `GET /api/v1/alert-evaluations/:id` returns the exact forecast lineage,
+  published conditions and probabilities on a 0–1 scale. Its `:id` identifies
+  the evaluation. The optional `notification.id` identifies the linked alert.
+- `PATCH /api/v1/alerts/:id/acknowledgment` uses that notification ID and accepts
+  `{"acknowledged":true}`. It returns the notification ID and read status,
+  for example `{"id":42,"acknowledged":true}`. The isolated writer waits up to one second on
+  SQLite contention and returns `503 ALERT_STORE_BUSY` if it stays busy.
+  Repeated acknowledgments return success.
+
+Both lists are newest first and accept `limit` (default 20, maximum 50) and
+`cursor` (the previous response's `nextCursor`). Successful watchlist responses set
+`Cache-Control: no-store`. Unknown evaluation or notification IDs return
+`404 ALERT_NOT_FOUND`. SQLite mode on a non-loopback bind host returns
+`unavailable` for watchlist lists. Mock mode serves synthetic alerts and
+keeps acknowledgments in memory until restart.
 
 ## Deliberate missing-data semantics
 
@@ -193,6 +216,7 @@ apps/api/src/
 |-- config/                  # Startup-only environment validation
 |-- http/                    # Root router, validation, errors, middleware
 |-- modules/
+|   |-- alerts/              # Watchlist history, evaluation detail, and acknowledgment
 |   |-- forecasts/           # Controller, service, repository port, SQLite and mock adapters
 |   |-- health/              # Health transport module
 |   `-- sites/               # Controller, service, repository port, SQLite and memory adapters
@@ -210,7 +234,8 @@ prepares the statements to verify the required tables and columns.
 
 ## Configuration
 
-The API loads the root `.env` when present and validates only values it uses.
+The API reads the root `.env` at startup. Variables already set in the
+process environment take precedence. Restart the server after editing the file.
 
 | Variable             | Default                 | Constraint                                                |
 | -------------------- | ----------------------- | --------------------------------------------------------- |
@@ -224,35 +249,14 @@ The API loads the root `.env` when present and validates only values it uses.
 
 The API opens the configured SQLite file read-only for forecast and watchlist
 queries. The local watchlist uses a separate connection for acknowledgments.
+An invalid path, missing file or missing schema aborts SQLite startup. A
+migrated database with no publications serves the seeded site catalog,
+unavailable forecast dates and an empty watchlist.
 
-### Daily watchlist
-
-Apply the T-028 database migration before starting the API in SQLite mode.
-The watchlist is available on `127.0.0.1`, `::1`, and `localhost` bindings.
-Keep the API on loopback behind any owner-authenticated private proxy. The
-watchlist routes rely on that access boundary and have no login flow.
-
-- `GET /api/v1/alerts` returns only active unread `daily_watchlist` entries
-  and their unpaginated count.
-- `GET /api/v1/alert-evaluations` includes active and inactive history.
-- `GET /api/v1/alert-evaluations/:id` returns the exact forecast lineage,
-  cloudbase or conditional LCL, OD risk, and probabilities on a 0–1 scale.
-- `PATCH /api/v1/alerts/:id/acknowledgment` accepts `{"acknowledged":true}`.
-  The trusted browser origin is `CORS_ORIGIN`. Repeated acknowledgment is
-  successful. The isolated writer waits up to one second on SQLite contention
-  and returns a retryable 503 if the database stays busy.
-
-Both lists accept `limit` (default 20, maximum 50) and the previous page's
-`nextCursor`. In mock mode or on a non-loopback bind host, list responses have
-status `unavailable` and the API opens no acknowledgment connection.
-An invalid path, missing file or missing forecast schema aborts startup.
-A correctly migrated database with no publications starts normally. Existing
-`.env` files with `FORECAST_DATA_MODE=mock` continue to select mock mode. Set
-`FORECAST_DATA_MODE=sqlite` in `.env` or pass it to the command to read local
-publications.
-
-CORS allows GET/OPTIONS from the configured dashboard origin and non-browser
-requests without an `Origin` header.
+The configured browser origin can read the API and send the acknowledgment
+PATCH when the watchlist is enabled. Requests without an `Origin` header can
+also use the local API. A PATCH with a different browser origin returns
+`403 ALERT_ORIGIN_FORBIDDEN`.
 
 ## Commands and tests
 

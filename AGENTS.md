@@ -2,8 +2,8 @@
 
 ## Project overview
 
-Paragliding Forecasts Bulgaria is a local-first decision-support product that
-will rank promising Bulgarian paragliding cross-country days from forecast,
+Paragliding Forecasts Bulgaria is a local-first decision-support product for
+identifying promising Bulgarian paragliding cross-country days from forecast,
 atmospheric, and historical-flight evidence. It is not an aviation weather or
 safety service; see [`docs/project-brief.md`](docs/project-brief.md) for the
 complete requirements and safety framing.
@@ -61,8 +61,8 @@ sufficient.
   public HTTP service.
 - `packages/contracts` owns browser/API payload shapes. Keep the Python boundary
   language-neutral through documented JSON, records, or storage schemas.
-- SQLite is the MVP storage direction; database schema and access tooling are
-  not implemented yet. Do not silently choose an ORM. Zod is the accepted
+- SQLite stores local data. The database workspace owns the Drizzle schema
+  and migration history. Do not silently choose a different ORM. Zod is the accepted
   runtime validator for browser/API contracts and API startup configuration.
 - Preserve units, provenance, confidence, and the explicit data states `mock`,
   `manual`, `baseline`, `real`, and `missing` across system boundaries.
@@ -71,35 +71,12 @@ sufficient.
 
 ## Setup and commands
 
-Current clean-checkout setup from the repository root:
+Follow the [root quick start](README.md#quick-start) for a clean checkout and
+the [development guide](docs/development.md#command-contract) for validation.
+The [ML README](services/ml/README.md#environment-setup) owns Python setup.
+The [local source policy checklist](data/README.md#local-source-policies)
+covers per-source configuration.
 
-```powershell
-npm.cmd install
-uv sync --project services/ml
-Copy-Item .env.example .env
-npm.cmd run repo:check
-```
-
-On macOS/Linux, use `npm` and `cp .env.example .env`. On Windows, `npm.cmd`
-avoids PowerShell execution-policy problems with `npm.ps1`.
-
-Currently supported repository commands:
-
-- `npm install` / `npm.cmd install` - install/link npm workspaces.
-- `uv sync --project services/ml` - sync the Python project environment.
-- `npm run dev:api` / `npm.cmd run dev:api` - build shared contracts and start
-  the API in watch mode.
-- `npm run start:api` / `npm.cmd run start:api` - build and start the compiled
-  API.
-- `npm run build`, `typecheck`, `lint`, `format:check`, `test`, and
-  `test:coverage` - validate the implemented TypeScript workspaces.
-- `npm run test:browser:install` - download the Playwright Chromium binary.
-- `npm run test:browser`, `test:browser:headed`, and `test:browser:ui` - run
-  the local browser smoke suite headlessly, visibly, or interactively.
-- `npm run repo:check` / `npm.cmd run repo:check` - validate repository and
-  runnable workspace structure.
-
-There are currently no runnable ingestion, training, or prediction scripts.
 Add and document a command in the same ticket that implements its real
 behavior; never simulate success with placeholder logic.
 

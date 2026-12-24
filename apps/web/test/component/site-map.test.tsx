@@ -10,6 +10,7 @@ const leafletMocks = vi.hoisted(() => ({
   fitBounds: vi.fn(),
   invalidateSize: vi.fn(),
   getContainer: () => document.createElement("div"),
+  getSize: vi.fn(() => ({ y: 300 })),
   panInside: vi.fn(),
 }));
 
@@ -85,6 +86,7 @@ describe("SiteMap", () => {
     leafletMocks.fitBounds.mockReset();
     leafletMocks.invalidateSize.mockReset();
     leafletMocks.panInside.mockReset();
+    leafletMocks.getSize.mockClear();
   });
 
   it("fits API coordinates, renders permanent labels and OSM attribution, and selects a pin", async () => {
@@ -154,6 +156,20 @@ describe("SiteMap", () => {
       ),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /selected/ })).toBeVisible();
+  });
+
+  it("leaves space to fit coordinates in a map shorter than the full label padding", () => {
+    const sites = createSitesResponse().sites;
+    const selectedSite = sites[0];
+    if (selectedSite === undefined) throw new Error("Expected a site fixture.");
+
+    leafletMocks.getSize.mockReturnValueOnce({ y: 72 });
+    render(<SiteMap onSelectSite={vi.fn()} selectedSite={selectedSite} sites={sites} />);
+
+    expect(leafletMocks.fitBounds).toHaveBeenCalledWith(
+      createSiteBounds(sites),
+      expect.objectContaining({ paddingTopLeft: [38, 57], paddingBottomRight: [26, 7] }),
+    );
   });
 
   it("disables viewport animation when reduced motion is requested", async () => {

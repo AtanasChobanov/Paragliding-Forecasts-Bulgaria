@@ -29,7 +29,8 @@ one reviewable unit. When a ticket changes the SQLite schema:
 1. change the owning `packages/database` schema declaration;
 2. generate a named migration with Drizzle Kit;
 3. review the generated SQL, checks, foreign keys, indexes, and seed changes;
-4. commit the schema, SQL migration, and `drizzle/meta` files together;
+4. commit the schema, SQL migration and any generated `snapshot.json` in the
+   migration directory together;
 5. prove the migration against a fresh local test database.
 
 Use a concise lowercase `snake_case` migration name, such as

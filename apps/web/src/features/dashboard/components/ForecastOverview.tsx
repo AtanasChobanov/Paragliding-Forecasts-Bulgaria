@@ -6,6 +6,7 @@ import type {
 import { Link } from "react-router-dom";
 
 import { ContentState } from "../../../components/content-state/ContentState.js";
+import { ForecastProbabilityCard } from "../../forecast-details/components/ForecastDetailContent.js";
 import { createForecastDetailPath } from "../../forecast-details/forecast-detail-navigation.js";
 import {
   formatChancePercent,
@@ -14,15 +15,7 @@ import {
   p100Confidence,
   presentCloudbase,
 } from "../forecast-presentation.js";
-import { ConfidenceIndicator } from "./ConfidenceIndicator.js";
-import {
-  CloudbaseIcon,
-  DistanceFlagIcon,
-  OpportunityIcon,
-  OverdevelopmentIcon,
-  RouteIcon,
-} from "./ForecastIcons.js";
-import { ForecastInformation } from "./ForecastInformation.js";
+import { CloudbaseIcon, FlightIcon, OverdevelopmentIcon } from "./ForecastIcons.js";
 import { ForecastMetric, type ForecastMetricProps } from "./ForecastMetric.js";
 import styles from "./ForecastOverview.module.scss";
 
@@ -64,52 +57,46 @@ const AvailableOverview = ({ forecastDate, siteName, summary }: AvailableOvervie
     label,
     icon,
     dataStatus: metric.dataStatus,
+    confidence: p100Confidence(metric),
     missingReason: metric.dataStatus === "missing" ? metric.missingReason : undefined,
     value: metric.value === null ? "Unavailable" : formatChancePercent(metric.value),
   });
   const risk = outputs.overdevelopmentRisk;
   const metrics: ForecastMetricProps[] = [
-    { ...chance("100+ km chance", outputs.chance100KmPct, <OpportunityIcon />), primary: true },
+    chance("200+ km chance", outputs.chance200KmPct, <FlightIcon />),
+    chance("300+ km chance", outputs.chance300KmPct, <FlightIcon />),
     {
       icon: <CloudbaseIcon />,
       dataStatus: outputs.cloudbase.dataStatus,
+      confidence: p100Confidence(outputs.cloudbase),
       ...presentCloudbase(outputs.cloudbase),
       missingReason:
         outputs.cloudbase.kind === "missing" ? outputs.cloudbase.missingReason : undefined,
     },
-    chance("200+ km chance", outputs.chance200KmPct, <RouteIcon />),
-    chance("300+ km chance", outputs.chance300KmPct, <DistanceFlagIcon />),
     {
       icon: <OverdevelopmentIcon />,
       label: "OD risk",
       dataStatus: risk.dataStatus,
+      confidence: p100Confidence(risk),
       missingReason: risk.dataStatus === "missing" ? risk.missingReason : undefined,
       value: risk.value === null ? "Unavailable" : formatRisk(risk.value),
     },
   ];
 
   return (
-    <div>
+    <div className={styles.available}>
       <SelectedForecastHeading forecastDate={forecastDate} siteName={siteName} />
+      <ForecastProbabilityCard
+        icon={<FlightIcon />}
+        key={`${summary.siteSlug}:${forecastDate}`}
+        label="100+ km"
+        metric={outputs.chance100KmPct}
+      />
       <ul aria-label="Forecast metrics" className={styles.metrics}>
         {metrics.map((metric) => (
           <ForecastMetric key={metric.label} {...metric} />
         ))}
       </ul>
-      <div className={styles.footer} data-forecast-footer>
-        <ConfidenceIndicator
-          accessibleLabel="100+ km confidence"
-          confidence={p100Confidence(outputs.chance100KmPct)}
-          label="Model confidence"
-          showNote={false}
-        />
-        <ForecastInformation
-          key={`${String(summary.siteId)}:${forecastDate}`}
-          siteName={siteName}
-          summary={summary}
-          metadataOnly
-        />
-      </div>
       <Link
         className={styles.detailAction}
         to={createForecastDetailPath(summary.siteSlug, forecastDate)}

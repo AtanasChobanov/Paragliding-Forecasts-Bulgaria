@@ -12,6 +12,7 @@ import { ContentState } from "../../components/content-state/ContentState.js";
 import { DashboardErrorState } from "../../features/dashboard/components/DashboardErrorState.js";
 import { DashboardShell } from "../../features/dashboard/components/DashboardShell.js";
 import { ForecastDateStrip } from "../../features/dashboard/components/ForecastDateStrip.js";
+import { ForecastInformation } from "../../features/dashboard/components/ForecastInformation.js";
 import {
   ForecastOverview,
   SelectedForecastHeading,
@@ -151,6 +152,16 @@ const SummaryDashboard = ({
       otherBusy={summariesQuery.isPending}
       otherLocations={otherLocations}
       overview={overview}
+      overviewAccessory={
+        summariesQuery.isSuccess && selectedSummary?.availability === "available" ? (
+          <ForecastInformation
+            key={`${selectedSite.slug}:${forecastDate}`}
+            siteName={selectedSite.name}
+            summary={selectedSummary}
+            metadataOnly
+          />
+        ) : undefined
+      }
       overviewBusy={summariesQuery.isPending}
     />
   );

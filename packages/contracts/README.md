@@ -1,11 +1,7 @@
 # Shared contracts
 
-## Status
-
-T-002 established the strict Zod browser/API boundary. T-003-T-005 extend it
-with map coordinates, batched dashboard summaries, and the fixed five-day
-selected-site preview. The package emits ESM JavaScript and declarations for the React workspace
-and API.
+This package defines the strict Zod browser/API boundary and emits ESM
+JavaScript and inferred TypeScript declarations for React and Express.
 
 ## Owned contracts
 
@@ -15,6 +11,8 @@ and API.
 - forecast query/date validation and `ForecastResponse`
 - `ForecastSummariesQuery` and `ForecastSummariesResponse`
 - `ForecastDaysQuery` and `ForecastDaysResponse`
+- Watchlist pagination, unread notifications, alert history and evaluation
+  detail, and acknowledgment request/response payloads
 - available-versus-missing forecast metrics
 - data status, confidence, provenance, and units
 - RFC-style `ProblemDetails` error payloads and validation issues
@@ -41,15 +39,13 @@ status definition. Numeric and OD metrics use a discriminated union. Available m
 a value and confidence. Missing metrics carry null value and confidence
 fields with an explicit reason.
 
-## Published detail shape (T-025)
+## Published detail shape
 
 `ForecastResponse` contains identity/date, `generatedAt`, `metadata`, `outputs`,
-`forecastInputs`, `explanations` and `cloudbaseHours`. The owner-approved
-[DEC-073](../../docs/decisions.md#dec-073---read-published-details-and-exact-weather-evidence-in-one-viewport)
-replaces the provisional mock detail shape in the existing local `/api/v1`
-endpoint; API and browser upgrade together.
+`forecastInputs`, `explanations` and `cloudbaseHours`. These fields connect
+the selected publication to its output, input and explanation evidence.
 
-`ForecastInputs` / `ForecastDetailInputs` now describe the fixed 67-row XC
+`ForecastInputs` / `ForecastDetailInputs` describe the fixed 67-row XC
 inventory and eleven hourly OD/cloudbase contexts. Rows preserve canonical
 units, statistics, quality, exact provenance, optional layer/interval bounds
 and explicit missing reasons. Policy-parity tests verify the static inventory;
@@ -68,6 +64,15 @@ A conditional level outside the profile has no usable height. The response
 checks exactly eleven ordered 10:00–20:00 Sofia hours on the target date,
 including DST transitions, and maxima from those same hours. Available
 estimated heights take priority even if a conditional hour is higher.
+
+## Watchlist contracts
+
+Lists pair an available or unavailable status with cursor pagination. The
+unread response also carries the total unread count. Evaluations retain
+their forecast lineage, threshold, activity state, event type and probability
+on a 0–1 scale. A probability-change event includes the previous notified
+probability. Detail adds the published forecast conditions. Acknowledgment
+uses the linked notification ID and the literal `acknowledged: true`.
 
 ## Contract rules
 

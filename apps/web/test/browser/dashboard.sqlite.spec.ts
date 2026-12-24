@@ -46,7 +46,10 @@ for (const { width, height, text } of layouts) {
     await seeFullyWithinViewport(
       overview(page).getByRole("link", { name: "View detailed forecast" }),
     );
-    await seeFullyWithinViewport(overview(page).locator("[data-forecast-footer]"));
+    await seeFullyWithinViewport(
+      overview(page).getByRole("button", { name: "Forecast information" }),
+    );
+    await seeFullyWithinViewport(overview(page).getByRole("list", { name: "Forecast metrics" }));
     await seeFullyWithinViewport(page.getByLabel("Location", { exact: true }));
     await seeFullyWithinViewport(page.locator(".leaflet-container"));
     for (const card of await dates(page).getByRole("button").all()) {
@@ -171,7 +174,7 @@ test("shows SQLite values and keeps unavailable dates out of selection", async (
   await expect(overview(page)).toContainText("Conditional LCL");
   await expect(overview(page)).toContainText("2,062");
   await expect(
-    overview(page).getByRole("group", { name: "100+ km confidence. Low confidence" }),
+    overview(page).getByRole("group", { name: "P100 model confidence. Low confidence" }),
   ).toBeVisible();
   const zlatitsaP100 = page
     .getByRole("article", { name: "Zlatitsa" })
